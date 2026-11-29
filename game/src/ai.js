@@ -1,8 +1,9 @@
 // ai.js — the CPU duelist: reads distance, punishes whiffs, blocks
-// on reaction sometimes, and anti-airs jump-ins.
+// on reaction sometimes, anti-airs jump-ins and fires its unique
+// special when the range suits it.
 
 import { IDLE_INPUT } from './input.js';
-import { MOVES, movePhase } from './moves.js';
+import { resolveMove, movePhase } from './moves.js';
 
 export function createCpuBrain() {
   return { thinkT: 0, plan: 'approach', planT: 0, blockT: 0 };
@@ -37,7 +38,12 @@ export function cpuInput(brain, cpu, opponent, world) {
   }
 
   if (opponent.state === 'attack' && opponent.moveId) {
-    const phase = movePhase(MOVES[opponent.moveId], opponent.moveT, opponent.entry.recoveryScale);
+    const phase = movePhase(resolveMove(opponent, opponent.moveId), opponent.moveT, opponent.entry.recoveryScale);
+    if (phase === 'startup' && dist < 150 && Math.random() < 0.45) {
+      // fast jab into their startup scores a counter-hit
+      input.jab = true;
+      return input;
+    }
     if (phase === 'startup' && dist < 220 && Math.random() < 0.5) {
       brain.blockT = 14;
       input.block = true;
@@ -53,9 +59,9 @@ export function cpuInput(brain, cpu, opponent, world) {
     brain.thinkT = 10 + Math.floor(Math.random() * 14);
     const roll = Math.random();
     if (dist > 420) brain.plan = roll < 0.45 ? 'special' : 'approach';
-    else if (dist > 200) brain.plan = roll < 0.6 ? 'approach' : roll < 0.8 ? 'dash' : 'special';
-    else if (dist > 120) brain.plan = roll < 0.55 ? 'heavy' : roll < 0.8 ? 'approach' : 'retreat';
-    else brain.plan = roll < 0.55 ? 'jab' : roll < 0.75 ? 'heavy' : roll < 0.88 ? 'retreat' : 'jump';
+    else if (dist > 230) brain.plan = roll < 0.45 ? 'approach' : roll < 0.62 ? 'unique' : roll < 0.82 ? 'dash' : 'special';
+    else if (dist > 120) brain.plan = roll < 0.4 ? 'heavy' : roll < 0.62 ? 'unique' : roll < 0.85 ? 'approach' : 'retreat';
+    else brain.plan = roll < 0.5 ? 'jab' : roll < 0.72 ? 'heavy' : roll < 0.86 ? 'retreat' : 'jump';
     brain.planT = 16;
   }
 
@@ -81,6 +87,10 @@ export function cpuInput(brain, cpu, opponent, world) {
       break;
     case 'heavy':
       input.heavy = true;
+      brain.plan = 'approach';
+      break;
+    case 'unique':
+      input.unique = true;
       brain.plan = 'approach';
       break;
     case 'special':

@@ -1,10 +1,11 @@
-// combat.js — Kilnclash fighting rules: movement, attacks, blocking,
-// projectiles, hitstop and knockouts.
+// combat.js — Kilnclash fighting rules: movement, attacks, blocking with
+// chip damage, counter-hits, unique specials, projectiles, hitstop,
+// screen shake and knockouts.
 
-import { MOVES, movePhase, moveTotalTicks, effectiveReach, effectiveDamage } from './moves.js';
+import { MOVES, resolveMove, movePhase, moveTotalTicks, effectiveReach, effectiveDamage, COUNTER_MULTIPLIER, COUNTER_BONUS_STUN } from './moves.js';
 import { fighterBodyBox } from './fighters.js';
 import { STAGE } from './stage.js';
-import { spawnHitSparks, spawnBlockSparks } from './particles.js';
+import { spawnHitSparks, spawnBlockSparks, spawnImpactRing, spawnTrail } from './particles.js';
 import { playSwing, playHit, playBlock, playShoot, playDash, playKo } from './audio.js';
 
 const GRAVITY = 0.85;
@@ -18,7 +19,9 @@ export function createWorld() {
     shakeY: 0,
     roundOver: false,
     winnerSide: -1,
-    lastHit: null
+    lastHit: null,
+    counter: null,
+    slowmoT: 0
   };
 }
 
@@ -39,6 +42,7 @@ export function updateFighter(fighter, opponent, input, world, particles) {
   }
   fighter.stateT += 1;
   if (fighter.flashT > 0) fighter.flashT -= 1;
+  if (fighter.armorFlashT > 0) fighter.armorFlashT -= 1;
   if (fighter.ghostHp > fighter.hp) fighter.ghostHp = Math.max(fighter.hp, fighter.ghostHp - 0.35);
   if (fighter.state === 'ko') {
     fighter.koT += 1;
@@ -91,6 +95,7 @@ function updateNeutral(fighter, opponent, input, world) {
   if (input.jab) return startMove(fighter, 'jab');
   if (input.heavy) return startMove(fighter, 'heavy');
   if (input.uppercut) return startMove(fighter, 'uppercut');
+  if (input.unique) return startMove(fighter, 'unique');
   if (input.special && !fighter.airborne) return startMove(fighter, 'special');
 
   if (fighter.airborne) return;
@@ -110,7 +115,7 @@ function updateNeutral(fighter, opponent, input, world) {
 }
 
 function updateAttack(fighter, opponent, world, particles) {
-  const move = MOVES[fighter.moveId];
+  const move = resolveMove(fighter, fighter.moveId);
   fighter.moveT += 1;
   if (!fighter.airborne) fighter.vx *= 0.6;
   const phase = movePhase(move, fighter.moveT, fighter.entry.recoveryScale);
@@ -127,6 +132,8 @@ function updateAttack(fighter, opponent, world, particles) {
     playShoot();
   }
 
+  updateUniqueMotion(fighter, move, phase, particles);
+
   if (phase === 'active' && !move.projectile && !fighter.hasHit) {
     if (attackConnects(fighter, opponent, move)) {
       fighter.hasHit = true;
@@ -142,6 +149,32 @@ function updateAttack(fighter, opponent, world, particles) {
   }
 }
 
+// The three unique specials move their fighter, not just their hitbox.
+function updateUniqueMotion(fighter, move, phase, particles) {
+  if (!move.kind) return;
+  if (move.kind === 'dash-slash' && phase === 'active') {
+    fighter.vx = fighter.facing * 15;
+    spawnTrail(particles, fighter.x - fighter.facing * 20, fighter.y - fighter.entry.height * 0.6, '#ffb35c', 26);
+  } else if (move.kind === 'charge') {
+    if (phase === 'active') {
+      fighter.vx = fighter.facing * 10.5;
+      spawnTrail(particles, fighter.x - fighter.facing * 34, fighter.y - fighter.entry.height * 0.45, '#99f6e4', 20);
+    }
+  } else if (move.kind === 'dive') {
+    if (fighter.moveT === move.startup && !fighter.airborne) {
+      fighter.vy = -14.5;
+      fighter.vx = fighter.facing * 9.5;
+      fighter.airborne = true;
+      playDash();
+    }
+    if (phase === 'active' && fighter.airborne) {
+      // rise first, then commit to the downward strike
+      if (fighter.moveT > move.startup + 6) fighter.vy = Math.max(fighter.vy, 7);
+      spawnTrail(particles, fighter.x, fighter.y - fighter.entry.height * 0.5, '#f0abfc', 18);
+    }
+  }
+}
+
 export function attackConnects(attacker, defender, move) {
   if (defender.state === 'ko') return false;
   const reach = effectiveReach(move, attacker);
@@ -151,6 +184,10 @@ export function attackConnects(attacker, defender, move) {
   const loX = Math.min(nearX, frontX);
   const hiX = Math.max(nearX, frontX);
   if (box.right < loX || box.left > hiX) return false;
+  if (move.heightBand === 'dive') {
+    const strikeY = attacker.y - attacker.entry.height * 0.35;
+    return box.bottom > strikeY - 120 && box.top < strikeY + 160;
+  }
   if (move.heightBand === 'high') {
     const topReach = attacker.y - attacker.entry.height * 1.2;
     return box.bottom > topReach && box.top < attacker.y - attacker.entry.height * 0.3;
@@ -158,6 +195,19 @@ export function attackConnects(attacker, defender, move) {
   const bandTop = attacker.y - attacker.entry.height * 0.88;
   const bandBottom = attacker.y - attacker.entry.height * 0.3;
   return box.bottom > bandTop && box.top < bandBottom;
+}
+
+function isArmored(fighter) {
+  if (fighter.state !== 'attack' || !fighter.moveId) return false;
+  const move = resolveMove(fighter, fighter.moveId);
+  return Boolean(move.armorStartup)
+    && movePhase(move, fighter.moveT, fighter.entry.recoveryScale) === 'startup';
+}
+
+function isCounterTarget(fighter) {
+  if (fighter.state !== 'attack' || !fighter.moveId) return false;
+  const move = resolveMove(fighter, fighter.moveId);
+  return movePhase(move, fighter.moveT, fighter.entry.recoveryScale) === 'startup';
 }
 
 export function resolveHit(attacker, defender, move, world, particles, fromProjectile) {
@@ -172,37 +222,61 @@ export function resolveHit(attacker, defender, move, world, particles, fromProje
     defender.vx = attacker.facing * move.knockback * 0.7;
     spawnBlockSparks(particles, hitX, hitY);
     playBlock();
-    world.lastHit = { x: hitX, y: hitY, blocked: true, t: 0 };
+    world.lastHit = { x: hitX, y: hitY, blocked: true, t: 0, power: 0.6 };
+    if (defender.hp <= 0) knockOut(attacker, defender, world);
     return;
   }
-  const damage = effectiveDamage(move, attacker);
+
+  if (isArmored(defender)) {
+    const grazed = Math.max(1, Math.round(effectiveDamage(move, attacker) * 0.35));
+    defender.hp = Math.max(0, defender.hp - grazed);
+    defender.armorFlashT = 8;
+    spawnHitSparks(particles, hitX, hitY, '#fef08a', 14, 0.8);
+    spawnImpactRing(particles, hitX, hitY, '#fef08a', 70);
+    playBlock();
+    world.lastHit = { x: hitX, y: hitY, blocked: true, t: 0, power: 0.7 };
+    if (defender.hp <= 0) knockOut(attacker, defender, world);
+    return;
+  }
+
+  const counter = isCounterTarget(defender);
+  let damage = effectiveDamage(move, attacker);
+  if (counter) damage = Math.round(damage * COUNTER_MULTIPLIER);
   defender.hp = Math.max(0, defender.hp - damage);
   defender.state = 'hit';
   defender.stateT = 0;
-  defender.stunTicks = move.hitstun;
-  defender.flashT = 5;
-  defender.vx = attacker.facing * move.knockback;
+  defender.stunTicks = move.hitstun + (counter ? COUNTER_BONUS_STUN : 0);
+  defender.flashT = 6;
+  defender.moveId = null;
+  defender.moveT = 0;
+  defender.vx = attacker.facing * move.knockback * (counter ? 1.3 : 1);
   if (move.launches) {
     defender.vy = -11;
     defender.airborne = true;
   }
-  const heavy = move.id === 'heavy' || move.id === 'uppercut';
-  attacker.hitstop = heavy ? 8 : 4;
-  defender.hitstop = heavy ? 8 : 4;
-  world.shake = heavy ? 9 : 5;
-  spawnHitSparks(particles, hitX, hitY, heavy ? '#ffd166' : '#fff7ed', heavy ? 22 : 13, heavy ? 1.3 : 0.9);
-  playHit(heavy);
-  world.lastHit = { x: hitX, y: hitY, blocked: false, t: 0 };
-  if (defender.hp <= 0) {
-    defender.state = 'ko';
-    defender.koT = 0;
-    defender.vx = attacker.facing * 9;
-    defender.vy = -8;
-    defender.airborne = true;
-    world.roundOver = true;
-    world.winnerSide = attacker.side;
-    playKo();
-  }
+  const big = move.id === 'heavy' || move.id === 'uppercut' || move.id === 'unique' || counter;
+  attacker.hitstop = big ? 9 : 4;
+  defender.hitstop = big ? 9 : 4;
+  world.shake = counter ? 14 : big ? 11 : 5;
+  spawnHitSparks(particles, hitX, hitY, counter ? '#f0abfc' : '#ffd166', big ? 34 : 16, big ? 1.6 : 1.0);
+  spawnImpactRing(particles, hitX, hitY, counter ? '#f0abfc' : '#ffd166', big ? 110 : 70);
+  playHit(big);
+  world.lastHit = { x: hitX, y: hitY, blocked: false, t: 0, power: big ? 1.35 : 0.85, counter };
+  if (counter) world.counter = { x: hitX, y: hitY - 70, t: 0 };
+  if (defender.hp <= 0) knockOut(attacker, defender, world);
+}
+
+function knockOut(attacker, defender, world) {
+  defender.state = 'ko';
+  defender.koT = 0;
+  defender.vx = attacker.facing * 9;
+  defender.vy = -8;
+  defender.airborne = true;
+  world.roundOver = true;
+  world.winnerSide = attacker.side;
+  world.slowmoT = 26;
+  world.shake = Math.max(world.shake, 13);
+  playKo();
 }
 
 export function updateProjectiles(world, fighters, particles) {
@@ -219,7 +293,8 @@ export function updateProjectiles(world, fighters, particles) {
   }
   const live = world.projectiles.filter((p) => !p.dead);
   if (live.length === 2 && Math.abs(live[0].x - live[1].x) < 30) {
-    spawnHitSparks(particles, (live[0].x + live[1].x) / 2, live[0].y, '#f0abfc', 16, 1);
+    spawnHitSparks(particles, (live[0].x + live[1].x) / 2, live[0].y, '#f0abfc', 20, 1.1);
+    spawnImpactRing(particles, (live[0].x + live[1].x) / 2, live[0].y, '#f0abfc', 80);
     world.projectiles = [];
     return;
   }
@@ -280,4 +355,11 @@ export function updateShake(world) {
     }
   }
   if (world.lastHit) world.lastHit.t += 1;
+  if (world.counter) {
+    world.counter.t += 1;
+    if (world.counter.t > 55) world.counter = null;
+  }
+  if (world.slowmoT > 0) world.slowmoT -= 1;
 }
+
+export { MOVES };

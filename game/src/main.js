@@ -1,12 +1,13 @@
-// main.js — Kilnclash game shell: screens, round flow and the main loop.
+// main.js — Kilnclash game shell: screens, stage choice, round flow,
+// slow-motion knockouts and the main loop.
 
-import { STAGE, drawStage } from './stage.js';
+import { STAGE, STAGES, drawStage } from './stage.js';
 import { createFighter, resetFighterForRound } from './fighters.js';
 import { installInput, readPlayerInput, clearPressed, wasPressed, IDLE_INPUT } from './input.js';
 import { createWorld, updateFighter, updateProjectiles, separateFighters, updateShake } from './combat.js';
 import { createParticleField, updateParticles, drawParticles, spawnEmberMotes, drawImpactBurst } from './particles.js';
 import { drawFighter, drawFighterShadow, drawReachArc, drawProjectile } from './render.js';
-import { drawHealthBars, drawRangeBars, drawBanner, drawSelectScreen, drawWinnerScreen, SELECT_LAYOUT } from './hud.js';
+import { drawHealthBars, drawRangeBars, drawBanner, drawCounterLabel, drawSelectScreen, drawWinnerScreen, SELECT_LAYOUT } from './hud.js';
 import { createCpuBrain, cpuInput } from './ai.js';
 import { demoSceneFromHash, stageDemoScene } from './demo.js';
 import { ensureAudio, playUiMove, playUiConfirm, playRoundBell } from './audio.js';
@@ -23,12 +24,14 @@ const game = {
   mode: 'cpu',
   picks: [0, 1],
   locked: [false, false],
+  stagePick: null,
   fighters: [],
   previewFighters: [0, 1, 2].map((i) => createFighter(i, 0, 0, 0)),
   world: createWorld(),
   particles: createParticleField(),
   cpuBrain: createCpuBrain(),
   round: 1,
+  roundWinner: -1,
   timerTicks: ROUND_TICKS,
   phaseT: 0,
   bannerText: '',
@@ -38,6 +41,11 @@ const game = {
   demoFreeze: false,
   startMatchWithPicks
 };
+
+function currentStageIndex() {
+  if (game.stagePick !== null) return game.stagePick;
+  return (game.round - 1) % STAGES.length;
+}
 
 function startMatchWithPicks(pickA, pickB, mode) {
   game.picks = [pickA, pickB];
@@ -60,7 +68,8 @@ function startRound() {
   game.screen = 'intro';
   game.phaseT = 0;
   game.bannerText = `ROUND ${game.round}`;
-  game.bannerSub = 'First to 2 rounds takes the kiln yard';
+  const stage = STAGES[currentStageIndex()];
+  game.bannerSub = `${stage.name} · ${stage.sub} — first to 2 rounds`;
   playRoundBell();
 }
 
@@ -69,6 +78,10 @@ function updateSelect() {
   if (wasPressed('Tab')) {
     game.mode = game.mode === 'cpu' ? 'versus' : 'cpu';
     game.locked[1] = false;
+    playUiMove();
+  }
+  if (wasPressed('KeyQ')) {
+    game.stagePick = game.stagePick === null ? 1 : game.stagePick === 1 ? 0 : null;
     playUiMove();
   }
   if (!game.locked[0]) {
@@ -159,7 +172,7 @@ function updateRoundEnd() {
   game.phaseT += 1;
   updateFighter(game.fighters[0], game.fighters[1], IDLE_INPUT, game.world, game.particles);
   updateFighter(game.fighters[1], game.fighters[0], IDLE_INPUT, game.world, game.particles);
-  if (game.phaseT < 130) return;
+  if (game.phaseT < 150) return;
   const [a, b] = game.fighters;
   if (a.roundsWon >= ROUNDS_TO_WIN || b.roundsWon >= ROUNDS_TO_WIN) {
     game.matchWinner = a.roundsWon >= ROUNDS_TO_WIN ? 0 : 1;
@@ -197,14 +210,16 @@ function update() {
 function render() {
   ctx.save();
   ctx.translate(game.world.shakeX, game.world.shakeY);
-  drawStage(ctx, game.time);
+  drawStage(ctx, game.time, currentStageIndex());
   if (game.screen !== 'select') {
     for (const fighter of game.fighters) drawFighterShadow(ctx, fighter, STAGE.groundY);
     for (const fighter of game.fighters) drawReachArc(ctx, fighter);
     for (const fighter of game.fighters) drawFighter(ctx, fighter, game.time);
     for (const projectile of game.world.projectiles) drawProjectile(ctx, projectile, game.time);
-    if (game.world.lastHit && game.world.lastHit.t < 14) {
-      drawImpactBurst(ctx, game.world.lastHit.x, game.world.lastHit.y, 46, game.world.lastHit.blocked ? '#7dd3fc' : '#ffd166');
+    if (game.world.lastHit && game.world.lastHit.t < 12) {
+      const hit = game.world.lastHit;
+      const radius = 62 * (hit.power || 1);
+      drawImpactBurst(ctx, hit.x, hit.y, radius, hit.blocked ? '#7dd3fc' : hit.counter ? '#f0abfc' : '#ffd166');
     }
   }
   drawParticles(ctx, game.particles);
@@ -214,13 +229,15 @@ function render() {
     drawSelectScreen(ctx, game, game.time);
     return;
   }
-  drawHealthBars(ctx, game.fighters, game.timerTicks);
+  drawHealthBars(ctx, game.fighters, game.timerTicks, STAGES[currentStageIndex()].name);
   drawRangeBars(ctx, game.fighters, game.mode);
+  if (game.world.counter) drawCounterLabel(ctx, game.world.counter);
   if (game.screen === 'intro') {
     const scale = game.phaseT < 12 ? 0.6 + game.phaseT * 0.04 : 1;
     drawBanner(ctx, game.bannerText, game.bannerSub, scale);
   } else if (game.screen === 'roundEnd') {
-    drawBanner(ctx, game.bannerText, game.bannerSub, 1.1);
+    const pop = game.phaseT < 10 ? 0.7 + game.phaseT * 0.06 : 1.25;
+    drawBanner(ctx, game.bannerText, game.bannerSub, pop);
   } else if (game.screen === 'matchEnd') {
     drawWinnerScreen(ctx, game);
   }
@@ -247,6 +264,12 @@ canvas.addEventListener('click', (event) => {
     game.locked[1] = false;
     return;
   }
+  SELECT_LAYOUT.stageButtons.forEach((rect2, i) => {
+    if (inRect(rect2)) {
+      game.stagePick = i;
+      playUiMove();
+    }
+  });
   SELECT_LAYOUT.cards.forEach((card, i) => {
     if (inRect(card)) {
       game.picks[0] = i;
@@ -267,14 +290,19 @@ if (demoScene) stageDemoScene(game, demoScene);
 
 let lastTimestamp = 0;
 let accumulator = 0;
+let frameCount = 0;
 function frame(timestamp) {
   requestAnimationFrame(frame);
   if (!lastTimestamp) lastTimestamp = timestamp;
   accumulator += Math.min(100, timestamp - lastTimestamp);
   lastTimestamp = timestamp;
+  frameCount += 1;
   while (accumulator >= 1000 / 60) {
     accumulator -= 1000 / 60;
-    if (!game.demoFreeze) update();
+    if (game.demoFreeze) continue;
+    // brief slow-motion right after a knockout
+    if (game.world.slowmoT > 0 && frameCount % 3 !== 0) continue;
+    update();
   }
   render();
 }

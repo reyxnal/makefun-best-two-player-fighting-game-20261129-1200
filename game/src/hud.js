@@ -1,24 +1,29 @@
 // hud.js — Kilnclash heads-up display: health bars with damage ghost,
-// round pips, timer, move range bars, banners and menu screens.
+// round pips, timer, stage name, five move range bars per player,
+// COUNTER labels, banners and menu screens.
 
-import { MOVES, MOVE_ORDER, reachBarFraction } from './moves.js';
+import { MOVES, MOVE_ORDER, resolveMove, reachBarFraction } from './moves.js';
 import { ROSTER } from './fighters.js';
+import { STAGES } from './stage.js';
 import { drawFighter } from './render.js';
-import { PLAYER_KEYS } from './input.js';
 
 export const SELECT_LAYOUT = {
-  modeCpu: { x: 440, y: 150, w: 190, h: 46 },
-  modeVersus: { x: 650, y: 150, w: 190, h: 46 },
+  modeCpu: { x: 440, y: 118, w: 190, h: 42 },
+  modeVersus: { x: 650, y: 118, w: 190, h: 42 },
   cards: [
-    { x: 120, y: 220, w: 320, h: 300 },
-    { x: 480, y: 220, w: 320, h: 300 },
-    { x: 840, y: 220, w: 320, h: 300 }
+    { x: 120, y: 176, w: 320, h: 300 },
+    { x: 480, y: 176, w: 320, h: 300 },
+    { x: 840, y: 176, w: 320, h: 300 }
+  ],
+  stageButtons: [
+    { x: 452, y: 504, w: 182, h: 38 },
+    { x: 646, y: 504, w: 182, h: 38 }
   ]
 };
 
 const KEY_LABELS = [
-  { jab: 'F', heavy: 'G', uppercut: 'R', special: 'H' },
-  { jab: ',', heavy: '.', uppercut: '/', special: 'RShift' }
+  { jab: 'F', heavy: 'G', uppercut: 'R', special: 'H', unique: 'E' },
+  { jab: ',', heavy: '.', uppercut: '/', special: 'RShift', unique: ';' }
 ];
 
 function outlinedText(ctx, text, x, y, font, fill, align = 'center') {
@@ -31,7 +36,7 @@ function outlinedText(ctx, text, x, y, font, fill, align = 'center') {
   ctx.fillText(text, x, y);
 }
 
-export function drawHealthBars(ctx, fighters, timerTicks) {
+export function drawHealthBars(ctx, fighters, timerTicks, stageName) {
   drawOneHealthBar(ctx, fighters[0], 36, 30, 500, false);
   drawOneHealthBar(ctx, fighters[1], 744, 30, 500, true);
   ctx.fillStyle = '#1d1226';
@@ -41,6 +46,7 @@ export function drawHealthBars(ctx, fighters, timerTicks) {
   ctx.strokeRect(592, 22, 96, 64);
   const seconds = Math.max(0, Math.ceil(timerTicks / 60));
   outlinedText(ctx, String(seconds), 640, 70, 'bold 44px system-ui, sans-serif', '#fff7ed');
+  if (stageName) outlinedText(ctx, stageName, 640, 112, 'bold 16px system-ui, sans-serif', '#f7b267');
 }
 
 function drawOneHealthBar(ctx, fighter, x, y, w, mirrored) {
@@ -74,55 +80,66 @@ function drawOneHealthBar(ctx, fighter, x, y, w, mirrored) {
 }
 
 export function drawRangeBars(ctx, fighters, mode) {
-  ctx.fillStyle = 'rgba(20, 12, 28, 0.78)';
-  ctx.fillRect(0, 628, 1280, 92);
+  ctx.fillStyle = 'rgba(20, 12, 28, 0.8)';
+  ctx.fillRect(0, 622, 1280, 98);
   drawSideRangeBars(ctx, fighters[0], 30, false, 'P1');
   drawSideRangeBars(ctx, fighters[1], 1250, true, mode === 'cpu' ? 'CPU' : 'P2');
-  outlinedText(ctx, 'MOVE RANGE', 640, 652, 'bold 17px system-ui, sans-serif', '#f7b267');
-  outlinedText(ctx, 'P1: A/D move · W jump · S block · F jab · G heavy · R rise · H bolt · double-tap dash', 640, 680, '15px system-ui, sans-serif', '#e7e5e4');
-  outlinedText(ctx, 'P2: arrows move/jump · Down block · , jab · . heavy · / rise · RShift bolt', 640, 702, '15px system-ui, sans-serif', '#e7e5e4');
+  outlinedText(ctx, 'MOVE RANGE', 640, 644, 'bold 16px system-ui, sans-serif', '#f7b267');
+  outlinedText(ctx, 'P1: A/D move · W jump · S block · F jab · G heavy · R rise · H bolt · E special · double-tap dash', 640, 668, '14px system-ui, sans-serif', '#e7e5e4');
+  outlinedText(ctx, 'P2: arrows move/jump · Down block · , jab · . heavy · / rise · RShift bolt · ; special', 640, 690, '14px system-ui, sans-serif', '#e7e5e4');
+  outlinedText(ctx, 'Hit a foe during their startup for a COUNTER bonus', 640, 710, '13px system-ui, sans-serif', '#f0abfc');
 }
 
 function drawSideRangeBars(ctx, fighter, edgeX, mirrored, tag) {
-  const rowH = 18;
+  const rowH = 15;
   MOVE_ORDER.forEach((moveId, i) => {
-    const move = MOVES[moveId];
-    const y = 656 + i * rowH;
-    const barMax = 150;
+    const move = resolveMove(fighter, moveId);
+    const y = 646 + i * rowH;
+    const barMax = 140;
     const barW = Math.round(barMax * reachBarFraction(move, fighter));
     const active = fighter.state === 'attack' && fighter.moveId === moveId;
-    const label = move.projectile ? fighter.entry.projectileName.toUpperCase() : move.label;
-    ctx.font = 'bold 13px system-ui, sans-serif';
+    const label = move.projectile ? fighter.entry.projectileName.toUpperCase()
+      : moveId === 'unique' ? fighter.entry.specialName : move.label;
+    ctx.font = 'bold 12px system-ui, sans-serif';
     ctx.fillStyle = active ? '#ffd166' : '#e7e5e4';
     ctx.textAlign = mirrored ? 'right' : 'left';
     const labelX = mirrored ? edgeX - barMax - 12 : edgeX;
     ctx.fillText(`${label} [${KEY_LABELS[fighter.side][moveId]}]`, labelX, y + 4);
-    const barX = mirrored ? edgeX - barW : edgeX + 128;
+    const barX = mirrored ? edgeX - barW : edgeX + 150;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.fillRect(mirrored ? edgeX - barMax : edgeX + 128, y - 8, barMax, 11);
+    ctx.fillRect(mirrored ? edgeX - barMax : edgeX + 150, y - 7, barMax, 10);
     ctx.fillStyle = active ? '#ffd166' : fighter.entry.colors.main;
-    ctx.fillRect(barX, y - 8, barW, 11);
+    ctx.fillRect(barX, y - 7, barW, 10);
   });
-  outlinedText(ctx, tag, mirrored ? edgeX : edgeX + 128, 638, 'bold 14px system-ui, sans-serif', fighter.entry.colors.accent, mirrored ? 'right' : 'left');
+  outlinedText(ctx, tag, mirrored ? edgeX : edgeX + 150, 636, 'bold 14px system-ui, sans-serif', fighter.entry.colors.accent, mirrored ? 'right' : 'left');
+}
+
+export function drawCounterLabel(ctx, counter) {
+  const rise = counter.t * 1.1;
+  const scale = counter.t < 6 ? 0.6 + counter.t * 0.09 : 1.12;
+  ctx.save();
+  ctx.translate(counter.x, counter.y - rise);
+  ctx.scale(scale, scale);
+  outlinedText(ctx, 'COUNTER!', 0, 0, 'bold 44px system-ui, sans-serif', '#f0abfc');
+  ctx.restore();
 }
 
 export function drawBanner(ctx, text, subText, scale) {
   ctx.save();
-  ctx.translate(640, 330);
+  ctx.translate(640, 320);
   ctx.scale(scale, scale);
-  outlinedText(ctx, text, 0, 0, 'bold 92px system-ui, sans-serif', '#ffd166');
-  if (subText) outlinedText(ctx, subText, 0, 54, 'bold 30px system-ui, sans-serif', '#fff7ed');
+  outlinedText(ctx, text, 0, 0, 'bold 104px system-ui, sans-serif', '#ffd166');
+  if (subText) outlinedText(ctx, subText, 0, 58, 'bold 30px system-ui, sans-serif', '#fff7ed');
   ctx.restore();
 }
 
 export function drawSelectScreen(ctx, game, time) {
-  ctx.fillStyle = 'rgba(16, 8, 24, 0.55)';
+  ctx.fillStyle = 'rgba(16, 8, 24, 0.5)';
   ctx.fillRect(0, 0, 1280, 720);
-  outlinedText(ctx, 'KILNCLASH', 640, 84, 'bold 76px system-ui, sans-serif', '#ffd166');
-  outlinedText(ctx, 'DUEL OF THE TWIN KILNS — BEST OF 3 ROUNDS', 640, 122, 'bold 22px system-ui, sans-serif', '#fff7ed');
+  outlinedText(ctx, 'KILNCLASH', 640, 72, 'bold 70px system-ui, sans-serif', '#ffd166');
+  outlinedText(ctx, 'DUEL OF THE TWIN KILNS — BEST OF 3 ROUNDS', 640, 106, 'bold 21px system-ui, sans-serif', '#fff7ed');
   drawModeButton(ctx, SELECT_LAYOUT.modeCpu, 'VS CPU', game.mode === 'cpu');
   drawModeButton(ctx, SELECT_LAYOUT.modeVersus, '2 PLAYERS', game.mode === 'versus');
-  outlinedText(ctx, 'TAB: mode', 640, 214, '15px system-ui, sans-serif', '#d6d3d1');
 
   SELECT_LAYOUT.cards.forEach((card, i) => {
     const entry = ROSTER[i];
@@ -135,15 +152,27 @@ export function drawSelectScreen(ctx, game, time) {
     preview.x = 0;
     preview.y = 0;
     preview.facing = 1;
+    preview.state = 'idle';
     ctx.save();
-    ctx.translate(card.x + card.w / 2, card.y + card.h - 52);
-    ctx.scale(0.68, 0.68);
+    ctx.translate(card.x + card.w / 2, card.y + card.h - 46);
+    const previewScale = 224 / entry.height;
+    ctx.scale(previewScale, previewScale);
     drawFighter(ctx, preview, time);
     ctx.restore();
-    outlinedText(ctx, entry.name, card.x + card.w / 2, card.y + card.h - 18, 'bold 30px system-ui, sans-serif', entry.colors.accent);
+    outlinedText(ctx, entry.name, card.x + card.w / 2, card.y + card.h - 14, 'bold 30px system-ui, sans-serif', entry.colors.accent);
     if (game.picks[0] === i) drawPickTag(ctx, card, 'P1', '#ff7a2f', game.locked[0]);
     if (game.picks[1] === i) drawPickTag(ctx, card, game.mode === 'cpu' ? 'CPU' : 'P2', '#2dd4bf', game.locked[1]);
   });
+
+  outlinedText(ctx, 'STAGE — Q TO CHANGE', 640, 498, 'bold 15px system-ui, sans-serif', '#f7b267');
+  SELECT_LAYOUT.stageButtons.forEach((rect, i) => {
+    const active = game.stagePick === i;
+    const autoNext = game.stagePick === null && i === 0;
+    drawModeButton(ctx, rect, `${STAGES[i].name}`, active || autoNext);
+  });
+  if (game.stagePick === null) {
+    outlinedText(ctx, 'auto: stages alternate each round', 640, 556, '13px system-ui, sans-serif', '#d6d3d1');
+  }
 
   drawPickDetails(ctx, game.picks[0], 30, 560, 'P1 · A/D choose · F lock');
   drawPickDetails(ctx, game.picks[1], 880, 560, game.mode === 'cpu' ? 'CPU picks after P1 locks' : 'P2 · arrows choose · , lock');
@@ -157,10 +186,10 @@ function drawModeButton(ctx, rect, label, active) {
   ctx.strokeStyle = '#f7b267';
   ctx.lineWidth = 3;
   ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
-  ctx.font = 'bold 22px system-ui, sans-serif';
+  ctx.font = 'bold 19px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = active ? '#1d1226' : '#fff7ed';
-  ctx.fillText(label, rect.x + rect.w / 2, rect.y + 31);
+  ctx.fillText(label, rect.x + rect.w / 2, rect.y + 27);
 }
 
 function drawPickTag(ctx, card, tag, color, locked) {
@@ -176,13 +205,14 @@ function drawPickDetails(ctx, rosterIndex, x, y, hint) {
   const entry = ROSTER[rosterIndex];
   outlinedText(ctx, `${entry.name} — ${entry.title}`, x, y, 'bold 20px system-ui, sans-serif', entry.colors.accent, 'left');
   outlinedText(ctx, entry.blurb, x, y + 26, '15px system-ui, sans-serif', '#e7e5e4', 'left');
+  outlinedText(ctx, `Special: ${entry.specialName}`, x, y + 48, 'bold 15px system-ui, sans-serif', entry.colors.main, 'left');
   const stats = [
     ['PWR', entry.damageScale / 1.3],
     ['SPD', entry.walkSpeed / 5],
     ['RNG', entry.reachScale / 1.3]
   ];
   stats.forEach(([label, frac], i) => {
-    const rowY = y + 48 + i * 20;
+    const rowY = y + 70 + i * 20;
     ctx.font = 'bold 13px system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillStyle = '#e7e5e4';
@@ -192,15 +222,17 @@ function drawPickDetails(ctx, rosterIndex, x, y, hint) {
     ctx.fillStyle = entry.colors.main;
     ctx.fillRect(x + 46, rowY - 8, Math.round(130 * Math.min(1, frac)), 11);
   });
-  outlinedText(ctx, hint, x, y + 122, '14px system-ui, sans-serif', '#d6d3d1', 'left');
+  outlinedText(ctx, hint, x, y + 138, '14px system-ui, sans-serif', '#d6d3d1', 'left');
 }
 
 export function drawWinnerScreen(ctx, game) {
-  ctx.fillStyle = 'rgba(16, 8, 24, 0.45)';
+  ctx.fillStyle = 'rgba(16, 8, 24, 0.42)';
   ctx.fillRect(0, 0, 1280, 720);
   const winner = game.fighters[game.matchWinner];
   const loser = game.fighters[1 - game.matchWinner];
-  outlinedText(ctx, `${winner.entry.name} WINS`, 640, 250, 'bold 96px system-ui, sans-serif', winner.entry.colors.accent);
-  outlinedText(ctx, `${winner.entry.title} takes the kiln yard ${winner.roundsWon} — ${loser.roundsWon}`, 640, 310, 'bold 28px system-ui, sans-serif', '#fff7ed');
-  outlinedText(ctx, 'ENTER: REMATCH      ESC: FIGHTER SELECT', 640, 380, 'bold 24px system-ui, sans-serif', '#a3e635');
+  outlinedText(ctx, 'K.O.!', 640, 228, 'bold 120px system-ui, sans-serif', '#ffd166');
+  outlinedText(ctx, `${winner.entry.name} WINS`, 640, 320, 'bold 84px system-ui, sans-serif', winner.entry.colors.accent);
+  outlinedText(ctx, `${winner.entry.title} takes the kiln yard ${winner.roundsWon} — ${loser.roundsWon}`, 640, 376, 'bold 28px system-ui, sans-serif', '#fff7ed');
+  outlinedText(ctx, winner.entry.winLine, 640, 412, 'bold 22px system-ui, sans-serif', '#f7b267');
+  outlinedText(ctx, 'ENTER: REMATCH      ESC: FIGHTER SELECT', 640, 458, 'bold 24px system-ui, sans-serif', '#a3e635');
 }

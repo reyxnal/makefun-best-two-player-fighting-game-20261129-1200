@@ -3,11 +3,16 @@
 
 const held = new Set();
 const pressed = new Set();
-const tapHistory = { left: [], right: [] };
+// double-tap history is kept per player so one player's taps never
+// trigger the other player's dash
+const tapHistory = [
+  { left: [], right: [] },
+  { left: [], right: [] }
+];
 
 export const PLAYER_KEYS = [
-  { left: 'KeyA', right: 'KeyD', jump: 'KeyW', block: 'KeyS', jab: 'KeyF', heavy: 'KeyG', uppercut: 'KeyR', special: 'KeyH' },
-  { left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', block: 'ArrowDown', jab: 'Comma', heavy: 'Period', uppercut: 'Slash', special: 'ShiftRight' }
+  { left: 'KeyA', right: 'KeyD', jump: 'KeyW', block: 'KeyS', jab: 'KeyF', heavy: 'KeyG', uppercut: 'KeyR', special: 'KeyH', unique: 'KeyE' },
+  { left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', block: 'ArrowDown', jab: 'Comma', heavy: 'Period', uppercut: 'Slash', special: 'ShiftRight', unique: 'Semicolon' }
 ];
 
 export function installInput(target) {
@@ -28,12 +33,12 @@ export function installInput(target) {
 
 function recordTap(code) {
   const now = performance.now();
-  for (const keys of PLAYER_KEYS) {
-    if (code === keys.left) tapHistory.left.push(now);
-    if (code === keys.right) tapHistory.right.push(now);
-  }
-  tapHistory.left = tapHistory.left.filter((t) => now - t < 400);
-  tapHistory.right = tapHistory.right.filter((t) => now - t < 400);
+  PLAYER_KEYS.forEach((keys, side) => {
+    if (code === keys.left) tapHistory[side].left.push(now);
+    if (code === keys.right) tapHistory[side].right.push(now);
+    tapHistory[side].left = tapHistory[side].left.filter((t) => now - t < 400);
+    tapHistory[side].right = tapHistory[side].right.filter((t) => now - t < 400);
+  });
 }
 
 export function isHeld(code) {
@@ -50,9 +55,10 @@ export function clearPressed() {
 
 export function readPlayerInput(side) {
   const keys = PLAYER_KEYS[side];
+  const taps = tapHistory[side];
   const now = performance.now();
-  const dashLeft = tapHistory.left.length >= 2 && now - tapHistory.left[tapHistory.left.length - 1] < 120;
-  const dashRight = tapHistory.right.length >= 2 && now - tapHistory.right[tapHistory.right.length - 1] < 120;
+  const dashLeft = taps.left.length >= 2 && now - taps.left[taps.left.length - 1] < 120;
+  const dashRight = taps.right.length >= 2 && now - taps.right[taps.right.length - 1] < 120;
   return {
     left: isHeld(keys.left),
     right: isHeld(keys.right),
@@ -62,18 +68,19 @@ export function readPlayerInput(side) {
     heavy: wasPressed(keys.heavy),
     uppercut: wasPressed(keys.uppercut),
     special: wasPressed(keys.special),
+    unique: wasPressed(keys.unique),
     dashLeft,
     dashRight
   };
 }
 
 export function consumeDash(side) {
-  tapHistory.left = [];
-  tapHistory.right = [];
+  tapHistory[side].left = [];
+  tapHistory[side].right = [];
 }
 
 export const IDLE_INPUT = Object.freeze({
   left: false, right: false, jump: false, block: false,
-  jab: false, heavy: false, uppercut: false, special: false,
+  jab: false, heavy: false, uppercut: false, special: false, unique: false,
   dashLeft: false, dashRight: false
 });

@@ -1,5 +1,6 @@
 // fighters.js — the Kilnclash roster and fighter state factory.
-// Three original kiln-yard duelists with distinct silhouettes and stats.
+// Three original kiln-yard duelists with large, clearly different
+// silhouettes, distinct stats and a unique special move each.
 
 export const ROSTER = [
   {
@@ -8,15 +9,17 @@ export const ROSTER = [
     title: 'the Kiln Dancer',
     blurb: 'Fast feet, faster scarf. Wins by tempo.',
     archetype: 'dancer',
-    colors: { main: '#ff7a2f', dark: '#c2410c', accent: '#ffd166', skin: '#f2c094', cloth: '#7c2d12' },
+    colors: { main: '#ff7a2f', dark: '#c2410c', accent: '#ffd166', skin: '#f2c094', cloth: '#7c2d12', hair: '#3b1608' },
     maxHp: 100,
-    walkSpeed: 4.6,
+    walkSpeed: 4.8,
     reachScale: 1.0,
     damageScale: 0.95,
-    recoveryScale: 0.85,
+    recoveryScale: 0.82,
     projectileName: 'Ember Bolt',
-    height: 292,
-    width: 64
+    specialName: 'EMBER DASH-SLASH',
+    winLine: '“Too slow. The kiln already cooled.”',
+    height: 338,
+    width: 76
   },
   {
     id: 'boru',
@@ -24,15 +27,17 @@ export const ROSTER = [
     title: 'the Iron Tortoise',
     blurb: 'Slow as a kiln door. Hits like one too.',
     archetype: 'tortoise',
-    colors: { main: '#2dd4bf', dark: '#0f766e', accent: '#fef08a', skin: '#d9a066', cloth: '#134e4a' },
-    maxHp: 118,
-    walkSpeed: 3.2,
+    colors: { main: '#2dd4bf', dark: '#0f766e', accent: '#fef08a', skin: '#d9a066', cloth: '#134e4a', hair: '#10201c' },
+    maxHp: 122,
+    walkSpeed: 3.3,
     reachScale: 1.12,
-    damageScale: 1.25,
-    recoveryScale: 1.25,
+    damageScale: 1.28,
+    recoveryScale: 1.22,
     projectileName: 'Kiln Shard',
-    height: 262,
-    width: 98
+    specialName: 'KILN CHARGE',
+    winLine: '“The kiln door does not move. You do.”',
+    height: 302,
+    width: 122
   },
   {
     id: 'sable',
@@ -40,15 +45,17 @@ export const ROSTER = [
     title: 'the Night Heron',
     blurb: 'Long reach, patient pokes, lethal anti-air.',
     archetype: 'heron',
-    colors: { main: '#c084fc', dark: '#7e22ce', accent: '#f0abfc', skin: '#e8b4a0', cloth: '#3b0764' },
-    maxHp: 92,
-    walkSpeed: 4.0,
-    reachScale: 1.22,
-    damageScale: 0.85,
-    recoveryScale: 1.0,
+    colors: { main: '#c084fc', dark: '#7e22ce', accent: '#f0abfc', skin: '#e8b4a0', cloth: '#3b0764', hair: '#1c0b33' },
+    maxHp: 94,
+    walkSpeed: 4.1,
+    reachScale: 1.24,
+    damageScale: 0.88,
+    recoveryScale: 0.98,
     projectileName: 'Dusk Feather',
-    height: 308,
-    width: 58
+    specialName: 'CRANE DIVE',
+    winLine: '“Night falls. So do you.”',
+    height: 362,
+    width: 68
   }
 ];
 
@@ -81,7 +88,10 @@ export function createFighter(rosterIndex, side, startX, groundY) {
     flashT: 0,
     walkPhase: 0,
     roundsWon: 0,
-    koT: 0
+    koT: 0,
+    stunTicks: 0,
+    blockStunTicks: 0,
+    armorFlashT: 0
   };
 }
 
@@ -101,9 +111,13 @@ export function resetFighterForRound(fighter, startX, groundY) {
   fighter.airborne = false;
   fighter.blocking = false;
   fighter.dashT = 0;
+  fighter.dashDir = 0;
   fighter.hitstop = 0;
   fighter.flashT = 0;
   fighter.koT = 0;
+  fighter.stunTicks = 0;
+  fighter.blockStunTicks = 0;
+  fighter.armorFlashT = 0;
 }
 
 export function fighterBodyBox(fighter) {
