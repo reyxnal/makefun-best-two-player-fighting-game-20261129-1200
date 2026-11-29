@@ -1,4 +1,4 @@
-// combat.js — Ember Clash fighting rules: movement, attacks, blocking,
+// combat.js — Kilnclash fighting rules: movement, attacks, blocking,
 // projectiles, hitstop and knockouts.
 
 import { MOVES, movePhase, moveTotalTicks, effectiveReach, effectiveDamage } from './moves.js';

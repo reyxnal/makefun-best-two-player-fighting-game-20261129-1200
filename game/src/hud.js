@@ -1,4 +1,4 @@
-// hud.js — Ember Clash heads-up display: health bars with damage ghost,
+// hud.js — Kilnclash heads-up display: health bars with damage ghost,
 // round pips, timer, move range bars, banners and menu screens.
 
 import { MOVES, MOVE_ORDER, reachBarFraction } from './moves.js';
@@ -118,7 +118,7 @@ export function drawBanner(ctx, text, subText, scale) {
 export function drawSelectScreen(ctx, game, time) {
   ctx.fillStyle = 'rgba(16, 8, 24, 0.55)';
   ctx.fillRect(0, 0, 1280, 720);
-  outlinedText(ctx, 'EMBER CLASH', 640, 84, 'bold 76px system-ui, sans-serif', '#ffd166');
+  outlinedText(ctx, 'KILNCLASH', 640, 84, 'bold 76px system-ui, sans-serif', '#ffd166');
   outlinedText(ctx, 'DUEL OF THE TWIN KILNS — BEST OF 3 ROUNDS', 640, 122, 'bold 22px system-ui, sans-serif', '#fff7ed');
   drawModeButton(ctx, SELECT_LAYOUT.modeCpu, 'VS CPU', game.mode === 'cpu');
   drawModeButton(ctx, SELECT_LAYOUT.modeVersus, '2 PLAYERS', game.mode === 'versus');

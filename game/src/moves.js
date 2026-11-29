@@ -1,4 +1,4 @@
-// moves.js — Ember Clash move data: distinct reach, startup and recovery.
+// moves.js — Kilnclash move data: distinct reach, startup and recovery.
 // Reach is in pixels from the fighter's centre; recovery is in 60fps ticks.
 
 export const MOVES = {

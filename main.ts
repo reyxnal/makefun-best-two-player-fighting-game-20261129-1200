@@ -1,4 +1,4 @@
-// main.ts — Ember Clash hand-in program.
+// main.ts — Kilnclash hand-in program.
 // Copies game/ and screenshots/ to the output directory and writes
 // dossier.json with buildDossier from vendor/makefun-game.ts.
 
@@ -24,13 +24,13 @@ function copyTreeSorted(sourceDir: string, targetDir: string): void {
   }
 }
 
-function handInEmberClash(): void {
+function handInKilnclash(): void {
   mkdirSync(outputDir, { recursive: true });
   copyTreeSorted(join(repoRoot, 'game'), join(outputDir, 'game'));
   copyTreeSorted(join(repoRoot, 'screenshots'), join(outputDir, 'screenshots'));
   const dossier = buildDossier(outputDir, { text_max_bytes: 163840 });
   writeFileSync(join(outputDir, 'dossier.json'), dossier);
-  console.log(`ember-clash: wrote game, screenshots and dossier (${dossier.length} bytes) to ${outputDir}`);
+  console.log(`kilnclash: wrote game, screenshots and dossier (${dossier.length} bytes) to ${outputDir}`);
 }
 
-handInEmberClash();
+handInKilnclash();

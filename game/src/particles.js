@@ -1,4 +1,4 @@
-// particles.js — hit sparks, block flashes and ember motes for Ember Clash.
+// particles.js — hit sparks, block flashes and ember motes for Kilnclash.
 
 export function createParticleField() {
   return { sparks: [], motes: [] };

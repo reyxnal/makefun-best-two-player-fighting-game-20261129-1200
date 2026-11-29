@@ -1,4 +1,4 @@
-// audio.js — original WebAudio synth effects for Ember Clash.
+// audio.js — original WebAudio synth effects for Kilnclash.
 // Every sound is generated; no audio files are loaded.
 
 let audioCtx = null;

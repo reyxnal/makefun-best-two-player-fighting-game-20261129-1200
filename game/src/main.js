@@ -1,4 +1,4 @@
-// main.js — Ember Clash game shell: screens, round flow and the main loop.
+// main.js — Kilnclash game shell: screens, round flow and the main loop.
 
 import { STAGE, drawStage } from './stage.js';
 import { createFighter, resetFighterForRound } from './fighters.js';

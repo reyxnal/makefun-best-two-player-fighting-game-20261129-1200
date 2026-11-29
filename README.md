@@ -1,4 +1,4 @@
-# Ember Clash — Duel of the Twin Kilns
+# Kilnclash — Duel of the Twin Kilns
 
 ![make.fun](https://make.fun/badge/best-two-player-fighting-game-20261129-1200.svg)
 ![rank](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/reyxnal/makefun-best-two-player-fighting-game-20261129-1200/rank.svg)

@@ -1,4 +1,4 @@
-// render.js — draws Ember Clash fighters as articulated figures with
+// render.js — draws Kilnclash fighters as articulated figures with
 // distinct silhouettes, attack poses, reach arcs and projectiles.
 
 import { MOVES, movePhase, effectiveReach } from './moves.js';

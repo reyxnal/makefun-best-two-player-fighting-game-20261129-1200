@@ -1,4 +1,4 @@
-// demo.js — staged Ember Clash scenes used by the attract/demo mode.
+// demo.js — staged Kilnclash scenes used by the attract/demo mode.
 // Each scene sets real game state, then the normal renderer draws it.
 
 import { MOVES } from './moves.js';

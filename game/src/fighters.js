@@ -1,4 +1,4 @@
-// fighters.js — the Ember Clash roster and fighter state factory.
+// fighters.js — the Kilnclash roster and fighter state factory.
 // Three original kiln-yard duelists with distinct silhouettes and stats.
 
 export const ROSTER = [
