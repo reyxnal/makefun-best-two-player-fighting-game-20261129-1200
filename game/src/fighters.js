@@ -96,7 +96,12 @@ export function createFighter(rosterIndex, side, startX, groundY) {
     blockStunTicks: 0,
     armorFlashT: 0,
     landT: 0,
-    squashT: 0
+    squashT: 0,
+    meter: 0,
+    superActive: false,
+    guard: 100,
+    guardCrushT: 0,
+    stats: { damageDealt: 0, maxCombo: 0, counters: 0 }
   };
 }
 
@@ -125,6 +130,12 @@ export function resetFighterForRound(fighter, startX, groundY) {
   fighter.armorFlashT = 0;
   fighter.landT = 0;
   fighter.squashT = 0;
+  fighter.meter = 0;
+  fighter.superActive = false;
+  fighter.guard = 100;
+  fighter.guardCrushT = 0;
+  // Match stats intentionally survive between rounds of one match;
+  // createFighter resets them when a new match starts.
 }
 
 export function fighterBodyBox(fighter) {

@@ -14,6 +14,12 @@ dash-slash with twin ribbon fans, BORU's armoured kiln charge behind a
 layered shield, SABLE's crane dive with a long heron staff), landed
 specials and counters trigger named callouts, chained hits build a combo
 counter, and hitting a foe during their startup scores a counter-hit bonus.
+A super meter under each health bar fills as damage is dealt and taken;
+at full meter the unique special becomes a SUPER for 40% more damage.
+Blocking drains a guard gauge — empty it and the defender is guard-crushed
+into a stun. Frame data (startup/active/recovery) is printed on the
+fighter select cards and tracked live by a frame strip during attacks,
+and the winner screen reports damage dealt, best combo and counter hits.
 
 ## Play
 
@@ -28,9 +34,10 @@ static server). No network requests; everything is local.
 - P2: arrow keys move/jump, Down block, `,` jab, `.` heavy, `/` rise,
   Right Shift bolt, `;` unique special, double-tap arrows to dash.
 - Every move has a distinct reach and recovery; the HUD shows each
-  move's range bar, and active attacks flash their arc. The fighter
-  select cards list all five moves with mini range bars and preview both
-  stages as thumbnails. Blocking still takes small chip damage, and a hit
+  move's range bar, a live startup/active/recovery frame strip, and
+  active attacks flash their arc. The fighter select cards list all
+  five moves with mini range bars and printed frame data, and preview
+  both stages as thumbnails. Blocking still takes small chip damage, and a hit
   landed during the foe's startup is a counter-hit for bonus damage —
   block heavy attacks to survive, then punish their long recovery.
 

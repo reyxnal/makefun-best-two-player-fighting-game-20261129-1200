@@ -2,7 +2,7 @@
 // chip damage, counter-hits, unique specials, projectiles, hitstop,
 // screen shake and knockouts.
 
-import { MOVES, resolveMove, movePhase, moveTotalTicks, effectiveReach, effectiveDamage, COUNTER_MULTIPLIER, COUNTER_BONUS_STUN } from './moves.js';
+import { MOVES, resolveMove, movePhase, moveTotalTicks, effectiveReach, effectiveDamage, COUNTER_MULTIPLIER, COUNTER_BONUS_STUN, METER_MAX, SUPER_MULTIPLIER, METER_PER_DAMAGE_DEALT, METER_PER_DAMAGE_TAKEN, METER_PER_BLOCKED_HIT, GUARD_MAX, GUARD_CRUSH_STUN, GUARD_REGEN_PER_TICK, guardDamageFor } from './moves.js';
 import { fighterBodyBox } from './fighters.js';
 import { STAGE } from './stage.js';
 import { spawnHitSparks, spawnBlockSparks, spawnImpactRing, spawnTrail } from './particles.js';
@@ -34,7 +34,14 @@ export function startMove(fighter, moveId) {
   fighter.moveT = 0;
   fighter.hasHit = false;
   fighter.blocking = false;
+  // A full meter is spent the moment the unique special starts.
+  fighter.superActive = moveId === 'unique' && fighter.meter >= METER_MAX;
+  if (fighter.superActive) fighter.meter = 0;
   playSwing();
+}
+
+export function gainMeter(fighter, amount) {
+  fighter.meter = Math.min(METER_MAX, fighter.meter + amount);
 }
 
 export function updateFighter(fighter, opponent, input, world, particles) {
@@ -47,6 +54,10 @@ export function updateFighter(fighter, opponent, input, world, particles) {
   if (fighter.armorFlashT > 0) fighter.armorFlashT -= 1;
   if (fighter.landT > 0) fighter.landT -= 1;
   if (fighter.squashT > 0) fighter.squashT -= 1;
+  if (fighter.guardCrushT > 0) fighter.guardCrushT -= 1;
+  if (!fighter.blocking && fighter.state !== 'blockstun' && fighter.guard < GUARD_MAX) {
+    fighter.guard = Math.min(GUARD_MAX, fighter.guard + GUARD_REGEN_PER_TICK);
+  }
   if (fighter.ghostHp > fighter.hp) fighter.ghostHp = Math.max(fighter.hp, fighter.ghostHp - 0.35);
   if (fighter.state === 'ko') {
     fighter.koT += 1;
@@ -150,6 +161,7 @@ function updateAttack(fighter, opponent, world, particles) {
     fighter.stateT = 0;
     fighter.moveId = null;
     fighter.moveT = 0;
+    fighter.superActive = false;
   }
 }
 
@@ -215,6 +227,13 @@ function isCounterTarget(fighter) {
 }
 
 function calloutForHit(attacker, move, counter, fromProjectile) {
+  if (move.id === 'unique' && attacker.superActive) {
+    return {
+      text: `SUPER ${attacker.entry.specialName}!`,
+      subText: counter ? 'SUPER COUNTER HIT' : 'SUPER HIT',
+      color: '#ffd166'
+    };
+  }
   if (move.id === 'unique') {
     return {
       text: `${attacker.entry.specialName}!`,
@@ -245,6 +264,7 @@ function registerCombo(attacker, defender, world, hitX, hitY) {
     y: hitY,
     defenderSide: defender.side
   };
+  attacker.stats.maxCombo = Math.max(attacker.stats.maxCombo, world.combo.count);
   defender.squashT = 7;
 }
 
@@ -254,6 +274,27 @@ export function resolveHit(attacker, defender, move, world, particles, fromProje
   const blocked = defender.blocking && !defender.airborne && defender.facing === -attacker.facing;
   if (blocked) {
     defender.hp = Math.max(0, defender.hp - move.chip);
+    attacker.stats.damageDealt += move.chip;
+    gainMeter(attacker, METER_PER_BLOCKED_HIT);
+    defender.guard -= guardDamageFor(move);
+    if (defender.guard <= 0 && defender.hp > 0) {
+      // Guard crush: the gauge breaks and the defender is stunned open.
+      defender.guard = 55;
+      defender.guardCrushT = 40;
+      defender.state = 'hit';
+      defender.stateT = 0;
+      defender.stunTicks = GUARD_CRUSH_STUN;
+      defender.flashT = 8;
+      defender.vx = attacker.facing * move.knockback;
+      spawnHitSparks(particles, hitX, hitY, '#7dd3fc', 30, 1.4);
+      spawnImpactRing(particles, hitX, hitY, '#7dd3fc', 100);
+      playHit(true);
+      world.shake = Math.max(world.shake, 10);
+      world.callout = { text: 'GUARD CRUSH!', subText: 'GUARD GAUGE BROKEN', color: '#7dd3fc', side: defender.side, t: 0 };
+      world.lastHit = { x: hitX, y: hitY, blocked: false, t: 0, power: 1.1 };
+      world.combo = null;
+      return;
+    }
     defender.state = 'blockstun';
     defender.stateT = 0;
     defender.blockStunTicks = move.blockstun;
@@ -270,6 +311,8 @@ export function resolveHit(attacker, defender, move, world, particles, fromProje
   if (isArmored(defender)) {
     const grazed = Math.max(1, Math.round(effectiveDamage(move, attacker) * 0.35));
     defender.hp = Math.max(0, defender.hp - grazed);
+    attacker.stats.damageDealt += grazed;
+    gainMeter(defender, grazed * METER_PER_DAMAGE_TAKEN);
     defender.armorFlashT = 8;
     spawnHitSparks(particles, hitX, hitY, '#fef08a', 14, 0.8);
     spawnImpactRing(particles, hitX, hitY, '#fef08a', 70);
@@ -282,9 +325,15 @@ export function resolveHit(attacker, defender, move, world, particles, fromProje
   }
 
   const counter = isCounterTarget(defender);
+  const isSuper = attacker.superActive && move.id === 'unique';
   let damage = effectiveDamage(move, attacker);
   if (counter) damage = Math.round(damage * COUNTER_MULTIPLIER);
+  if (isSuper) damage = Math.round(damage * SUPER_MULTIPLIER);
   defender.hp = Math.max(0, defender.hp - damage);
+  attacker.stats.damageDealt += damage;
+  if (counter) attacker.stats.counters += 1;
+  gainMeter(attacker, damage * METER_PER_DAMAGE_DEALT);
+  gainMeter(defender, damage * METER_PER_DAMAGE_TAKEN);
   defender.state = 'hit';
   defender.stateT = 0;
   defender.stunTicks = move.hitstun + (counter ? COUNTER_BONUS_STUN : 0);
@@ -299,9 +348,9 @@ export function resolveHit(attacker, defender, move, world, particles, fromProje
   const big = move.id === 'heavy' || move.id === 'uppercut' || move.id === 'unique' || counter;
   attacker.hitstop = big ? 9 : 4;
   defender.hitstop = big ? 9 : 4;
-  world.shake = counter ? 14 : big ? 11 : 5;
-  spawnHitSparks(particles, hitX, hitY, counter ? '#f0abfc' : '#ffd166', big ? 34 : 16, big ? 1.6 : 1.0);
-  spawnImpactRing(particles, hitX, hitY, counter ? '#f0abfc' : '#ffd166', big ? 110 : 70);
+  world.shake = isSuper ? 17 : counter ? 14 : big ? 11 : 5;
+  spawnHitSparks(particles, hitX, hitY, counter ? '#f0abfc' : '#ffd166', isSuper ? 52 : big ? 34 : 16, isSuper ? 2.1 : big ? 1.6 : 1.0);
+  spawnImpactRing(particles, hitX, hitY, counter ? '#f0abfc' : '#ffd166', isSuper ? 150 : big ? 110 : 70);
   playHit(big);
   world.lastHit = { x: hitX, y: hitY, blocked: false, t: 0, power: big ? 1.35 : 0.85, counter };
   registerCombo(attacker, defender, world, hitX, hitY);

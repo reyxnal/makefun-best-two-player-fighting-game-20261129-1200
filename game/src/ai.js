@@ -58,7 +58,9 @@ export function cpuInput(brain, cpu, opponent, world) {
   if (brain.thinkT <= 0) {
     brain.thinkT = 10 + Math.floor(Math.random() * 14);
     const roll = Math.random();
-    if (dist > 420) brain.plan = roll < 0.45 ? 'special' : 'approach';
+    // A full super meter begs to be spent: close in and fire the unique.
+    if (cpu.meter >= 100 && dist < 460) brain.plan = dist < 230 ? 'unique' : 'approach';
+    else if (dist > 420) brain.plan = roll < 0.45 ? 'special' : 'approach';
     else if (dist > 230) brain.plan = roll < 0.45 ? 'approach' : roll < 0.62 ? 'unique' : roll < 0.82 ? 'dash' : 'special';
     else if (dist > 120) brain.plan = roll < 0.4 ? 'heavy' : roll < 0.62 ? 'unique' : roll < 0.85 ? 'approach' : 'retreat';
     else brain.plan = roll < 0.5 ? 'jab' : roll < 0.72 ? 'heavy' : roll < 0.86 ? 'retreat' : 'jump';

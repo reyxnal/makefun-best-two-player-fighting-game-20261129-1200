@@ -2,7 +2,7 @@
 // round pips, timer, stage name, five move range bars per player,
 // COUNTER labels, banners and menu screens.
 
-import { MOVES, MOVE_ORDER, resolveMove, reachBarFraction } from './moves.js';
+import { MOVES, MOVE_ORDER, resolveMove, reachBarFraction, frameDataText, phaseProgress, METER_MAX, GUARD_MAX } from './moves.js';
 import { ROSTER } from './fighters.js';
 import { STAGES } from './stage.js';
 import { drawFighter } from './render.js';
@@ -74,19 +74,64 @@ function drawOneHealthBar(ctx, fighter, x, y, w, mirrored, tag) {
   ctx.strokeStyle = '#f7b267';
   ctx.lineWidth = 3;
   ctx.strokeRect(x - 4, y - 4, w + 8, h + 8);
+  drawMeterAndGuard(ctx, fighter, x, y + h + 10, w, mirrored);
   const nameAlign = mirrored ? 'right' : 'left';
   const nameX = mirrored ? x + w : x;
-  outlinedText(ctx, `${tag} · ${fighter.entry.name} · ${fighter.entry.title}`, nameX, y + h + 30, 'bold 21px system-ui, sans-serif', '#fff7ed', nameAlign);
+  outlinedText(ctx, `${tag} · ${fighter.entry.name} · ${fighter.entry.title}`, nameX, y + h + 62, 'bold 21px system-ui, sans-serif', '#fff7ed', nameAlign);
   for (let i = 0; i < 2; i++) {
     const pipX = mirrored ? x + w - 14 - i * 30 : x + 14 + i * 30;
     ctx.fillStyle = fighter.roundsWon > i ? '#ffd166' : 'rgba(255, 247, 237, 0.25)';
     ctx.beginPath();
-    ctx.arc(pipX, y + h + 52, 9, 0, Math.PI * 2);
+    ctx.arc(pipX, y + h + 84, 9, 0, Math.PI * 2);
     ctx.fill();
   }
 }
 
+// Super meter (segmented, glows when full) over a thin guard gauge.
+function drawMeterAndGuard(ctx, fighter, x, y, w, mirrored) {
+  const meterFrac = Math.max(0, Math.min(1, fighter.meter / METER_MAX));
+  const full = fighter.meter >= METER_MAX;
+  ctx.fillStyle = '#1d1226';
+  ctx.fillRect(x - 3, y - 3, w + 6, 17);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.fillRect(x, y, w, 11);
+  ctx.fillStyle = full ? '#ffd166' : '#38bdf8';
+  const mw = w * meterFrac;
+  ctx.fillRect(mirrored ? x + w - mw : x, y, mw, 11);
+  ctx.strokeStyle = 'rgba(29, 18, 38, 0.9)';
+  ctx.lineWidth = 2;
+  for (let i = 1; i < 4; i++) {
+    const sx = x + (w / 4) * i;
+    ctx.beginPath();
+    ctx.moveTo(sx, y);
+    ctx.lineTo(sx, y + 11);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = full ? '#ffd166' : '#7dd3fc';
+  ctx.lineWidth = full ? 3 : 2;
+  ctx.strokeRect(x - 3, y - 3, w + 6, 17);
+  if (full) {
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#1d1226';
+    ctx.fillText('SUPER READY', x + w / 2, y + 9);
+  }
+  const guardFrac = Math.max(0, Math.min(1, fighter.guard / GUARD_MAX));
+  const gy = y + 17;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+  ctx.fillRect(x, gy, w, 6);
+  ctx.fillStyle = fighter.guardCrushT > 0 ? '#ef4444' : guardFrac < 0.3 ? '#f97316' : '#a3e635';
+  const gw = w * guardFrac;
+  ctx.fillRect(mirrored ? x + w - gw : x, gy, gw, 6);
+  ctx.font = 'bold 10px system-ui, sans-serif';
+  ctx.textAlign = mirrored ? 'right' : 'left';
+  ctx.fillStyle = '#d6d3d1';
+  ctx.fillText('GUARD', mirrored ? x + w : x, gy + 16);
+}
+
 export function drawRangeBars(ctx, fighters, mode) {
+  drawFrameStrip(ctx, fighters[0], 30, false);
+  drawFrameStrip(ctx, fighters[1], 1250, true);
   ctx.fillStyle = 'rgba(20, 12, 28, 0.8)';
   ctx.fillRect(0, 622, 1280, 98);
   drawSideRangeBars(ctx, fighters[0], 30, false, 'P1');
@@ -95,6 +140,53 @@ export function drawRangeBars(ctx, fighters, mode) {
   outlinedText(ctx, 'P1: A/D move · W jump · S block · F jab · G heavy · R rise · H bolt · E special · double-tap dash', 640, 668, '14px system-ui, sans-serif', '#e7e5e4');
   outlinedText(ctx, 'P2: arrows move/jump · Down block · , jab · . heavy · / rise · RShift bolt · ; special', 640, 690, '14px system-ui, sans-serif', '#e7e5e4');
   outlinedText(ctx, 'Hit a foe during their startup for a COUNTER bonus', 640, 710, '13px system-ui, sans-serif', '#f0abfc');
+}
+
+// Live frame strip: startup/active/recovery segments for the attacking
+// fighter, with the frame-data numbers printed beside it.
+function drawFrameStrip(ctx, fighter, edgeX, mirrored) {
+  const w = 300;
+  const x = mirrored ? edgeX - w : edgeX;
+  const y = 588;
+  ctx.fillStyle = 'rgba(20, 12, 28, 0.82)';
+  ctx.fillRect(x - 6, y - 20, w + 12, 46);
+  ctx.strokeStyle = 'rgba(247, 178, 103, 0.7)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x - 6, y - 20, w + 12, 46);
+  const attacking = fighter.state === 'attack' && fighter.moveId;
+  const move = attacking ? resolveMove(fighter, fighter.moveId) : null;
+  const label = attacking
+    ? `${fighter.entry.name} ${move.projectile ? fighter.entry.projectileName.toUpperCase() : moveIdLabel(fighter, fighter.moveId)} · ${frameDataText(move, fighter.entry.recoveryScale)}f`
+    : `${fighter.entry.name} FRAME DATA`;
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.textAlign = mirrored ? 'right' : 'left';
+  ctx.fillStyle = '#f7b267';
+  ctx.fillText(label, mirrored ? edgeX : edgeX, y - 6);
+  const segments = [
+    ['STARTUP', '#38bdf8'],
+    ['ACTIVE', '#ffd166'],
+    ['RECOVERY', '#f472b6']
+  ];
+  const segW = w / 3;
+  const progress = attacking ? phaseProgress(move, fighter.moveT, fighter.entry.recoveryScale) : null;
+  segments.forEach(([name, color], i) => {
+    const sx = x + i * segW;
+    const isCurrent = progress && progress.phase === name.toLowerCase();
+    ctx.fillStyle = isCurrent ? color : 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(sx, y, segW - 4, 12);
+    if (isCurrent) {
+      ctx.fillStyle = 'rgba(20, 10, 26, 0.85)';
+      ctx.fillRect(sx + (segW - 4) * Math.min(1, progress.frac), y, 3, 12);
+    }
+    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isCurrent ? '#1d1226' : '#d6d3d1';
+    ctx.fillText(name, sx + segW / 2 - 2, y + 10);
+  });
+}
+
+function moveIdLabel(fighter, moveId) {
+  return moveId === 'unique' ? fighter.entry.specialName : resolveMove(fighter, moveId).label;
 }
 
 function drawSideRangeBars(ctx, fighter, edgeX, mirrored, tag) {
@@ -251,10 +343,18 @@ function drawCardMoveList(ctx, entry, card) {
     ctx.fillStyle = '#fff7ed';
     ctx.fillText(label, card.x + 18, y + 4);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-    ctx.fillRect(card.x + 142, y - 6, 150, 9);
+    ctx.fillRect(card.x + 142, y - 6, 104, 9);
     ctx.fillStyle = entry.colors.main;
-    ctx.fillRect(card.x + 142, y - 6, Math.round(150 * reachBarFraction(move, fakeFighter)), 9);
+    ctx.fillRect(card.x + 142, y - 6, Math.round(104 * reachBarFraction(move, fakeFighter)), 9);
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#f7b267';
+    ctx.fillText(frameDataText(move, entry.recoveryScale), card.x + 254, y + 4);
   });
+  ctx.font = 'bold 10px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#d6d3d1';
+  ctx.fillText('S/A/R', card.x + 254, card.y + 256);
 }
 
 function drawStageThumbnail(ctx, rect, stageIndex, active) {
@@ -359,5 +459,34 @@ export function drawWinnerScreen(ctx, game) {
   outlinedText(ctx, `${winner.entry.title} takes the kiln yard ${winner.roundsWon} — ${loser.roundsWon}`, 640, 376, 'bold 28px system-ui, sans-serif', '#fff7ed');
   outlinedText(ctx, `${game.matchWinner === 0 ? 'P1' : game.mode === 'cpu' ? 'CPU' : 'P2'} wins the best-of-3`, 640, 404, 'bold 19px system-ui, sans-serif', '#f0abfc');
   outlinedText(ctx, winner.entry.winLine, 640, 432, 'bold 22px system-ui, sans-serif', '#f7b267');
-  outlinedText(ctx, 'ENTER: REMATCH      ESC: FIGHTER SELECT', 640, 472, 'bold 24px system-ui, sans-serif', '#a3e635');
+  drawRoundStats(ctx, game);
+  outlinedText(ctx, 'ENTER: REMATCH      ESC: FIGHTER SELECT', 640, 612, 'bold 24px system-ui, sans-serif', '#a3e635');
+}
+
+// Match statistics panel: damage dealt, best combo and counter hits.
+function drawRoundStats(ctx, game) {
+  const [a, b] = game.fighters;
+  const x = 390;
+  const y = 456;
+  const w = 500;
+  const h = 128;
+  ctx.fillStyle = 'rgba(20, 12, 28, 0.92)';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = '#f7b267';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x, y, w, h);
+  outlinedText(ctx, 'ROUND STATS', 640, y + 28, 'bold 20px system-ui, sans-serif', '#ffd166');
+  const rows = [
+    ['DAMAGE DEALT', a.stats.damageDealt, b.stats.damageDealt],
+    ['BEST COMBO', `${a.stats.maxCombo} HITS`, `${b.stats.maxCombo} HITS`],
+    ['COUNTER HITS', a.stats.counters, b.stats.counters]
+  ];
+  outlinedText(ctx, `P1 ${a.entry.name}`, x + 130, y + 54, 'bold 15px system-ui, sans-serif', a.entry.colors.accent);
+  outlinedText(ctx, `${game.mode === 'cpu' ? 'CPU' : 'P2'} ${b.entry.name}`, x + w - 130, y + 54, 'bold 15px system-ui, sans-serif', b.entry.colors.accent);
+  rows.forEach(([label, va, vb], i) => {
+    const ry = y + 78 + i * 20;
+    outlinedText(ctx, String(va), x + 130, ry, 'bold 16px system-ui, sans-serif', '#fff7ed');
+    outlinedText(ctx, label, 640, ry, 'bold 13px system-ui, sans-serif', '#d6d3d1');
+    outlinedText(ctx, String(vb), x + w - 130, ry, 'bold 16px system-ui, sans-serif', '#fff7ed');
+  });
 }
