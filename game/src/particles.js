@@ -37,14 +37,24 @@ export function spawnTrail(field, x, y, color, size) {
 }
 
 export function spawnEmberMotes(field, width, groundY) {
-  if (field.motes.length < 34 && Math.random() < 0.4) {
+  if (field.motes.length < 82 && Math.random() < 0.72) {
     field.motes.push({
       x: Math.random() * width,
-      y: groundY - Math.random() * 60,
-      vx: (Math.random() - 0.5) * 0.5,
-      vy: -(0.5 + Math.random() * 1.1),
-      life: 130 + Math.random() * 130,
-      size: 1.6 + Math.random() * 3
+      y: groundY - Math.random() * 110,
+      vx: (Math.random() - 0.5) * 0.65,
+      vy: -(0.45 + Math.random() * 1.35),
+      life: 130 + Math.random() * 170,
+      size: 1.4 + Math.random() * 3.6
+    });
+  }
+  if (field.motes.length < 82 && Math.random() < 0.22) {
+    field.motes.push({
+      x: Math.random() * width,
+      y: groundY - 20 - Math.random() * 180,
+      vx: (Math.random() - 0.5) * 0.4,
+      vy: -(0.3 + Math.random() * 0.8),
+      life: 170 + Math.random() * 150,
+      size: 2.4 + Math.random() * 2.4
     });
   }
 }
@@ -74,8 +84,14 @@ export function updateParticles(field) {
 
 export function drawParticles(ctx, field) {
   for (const mote of field.motes) {
-    ctx.globalAlpha = Math.min(0.75, mote.life / 120);
-    ctx.fillStyle = '#ffb35c';
+    ctx.globalAlpha = Math.min(0.8, mote.life / 120);
+    if (mote.size > 3.4) {
+      ctx.fillStyle = 'rgba(255, 179, 92, 0.2)';
+      ctx.beginPath();
+      ctx.arc(mote.x, mote.y, mote.size * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = mote.size > 3.4 ? '#ffd166' : '#ffb35c';
     ctx.beginPath();
     ctx.arc(mote.x, mote.y, mote.size, 0, Math.PI * 2);
     ctx.fill();

@@ -21,6 +21,8 @@ export function createWorld() {
     winnerSide: -1,
     lastHit: null,
     counter: null,
+    callout: null,
+    combo: null,
     slowmoT: 0
   };
 }
@@ -43,6 +45,8 @@ export function updateFighter(fighter, opponent, input, world, particles) {
   fighter.stateT += 1;
   if (fighter.flashT > 0) fighter.flashT -= 1;
   if (fighter.armorFlashT > 0) fighter.armorFlashT -= 1;
+  if (fighter.landT > 0) fighter.landT -= 1;
+  if (fighter.squashT > 0) fighter.squashT -= 1;
   if (fighter.ghostHp > fighter.hp) fighter.ghostHp = Math.max(fighter.hp, fighter.ghostHp - 0.35);
   if (fighter.state === 'ko') {
     fighter.koT += 1;
@@ -210,6 +214,40 @@ function isCounterTarget(fighter) {
   return movePhase(move, fighter.moveT, fighter.entry.recoveryScale) === 'startup';
 }
 
+function calloutForHit(attacker, move, counter, fromProjectile) {
+  if (move.id === 'unique') {
+    return {
+      text: `${attacker.entry.specialName}!`,
+      subText: counter ? 'COUNTER HIT' : 'SPECIAL HIT',
+      color: attacker.entry.colors.accent
+    };
+  }
+  if (fromProjectile) {
+    return {
+      text: `${attacker.entry.projectileName.toUpperCase()}!`,
+      subText: counter ? 'COUNTER HIT' : 'PROJECTILE HIT',
+      color: attacker.entry.colors.accent
+    };
+  }
+  if (counter) {
+    return { text: 'COUNTER!', subText: `${move.label} INTERRUPTS STARTUP`, color: '#f0abfc' };
+  }
+  return null;
+}
+
+function registerCombo(attacker, defender, world, hitX, hitY) {
+  const continuing = world.combo && world.combo.side === attacker.side && world.combo.t > 0;
+  world.combo = {
+    side: attacker.side,
+    count: continuing ? world.combo.count + 1 : 1,
+    t: 95,
+    x: hitX,
+    y: hitY,
+    defenderSide: defender.side
+  };
+  defender.squashT = 7;
+}
+
 export function resolveHit(attacker, defender, move, world, particles, fromProjectile) {
   const hitX = defender.x - attacker.facing * defender.entry.width * 0.3;
   const hitY = defender.y - defender.entry.height * 0.62;
@@ -222,6 +260,8 @@ export function resolveHit(attacker, defender, move, world, particles, fromProje
     defender.vx = attacker.facing * move.knockback * 0.7;
     spawnBlockSparks(particles, hitX, hitY);
     playBlock();
+    world.combo = null;
+    defender.squashT = 5;
     world.lastHit = { x: hitX, y: hitY, blocked: true, t: 0, power: 0.6 };
     if (defender.hp <= 0) knockOut(attacker, defender, world);
     return;
@@ -234,6 +274,8 @@ export function resolveHit(attacker, defender, move, world, particles, fromProje
     spawnHitSparks(particles, hitX, hitY, '#fef08a', 14, 0.8);
     spawnImpactRing(particles, hitX, hitY, '#fef08a', 70);
     playBlock();
+    world.combo = null;
+    world.callout = { text: 'KILN ARMOR!', subText: 'CHARGE HOLDS', color: '#fef08a', side: defender.side, t: 0 };
     world.lastHit = { x: hitX, y: hitY, blocked: true, t: 0, power: 0.7 };
     if (defender.hp <= 0) knockOut(attacker, defender, world);
     return;
@@ -262,6 +304,9 @@ export function resolveHit(attacker, defender, move, world, particles, fromProje
   spawnImpactRing(particles, hitX, hitY, counter ? '#f0abfc' : '#ffd166', big ? 110 : 70);
   playHit(big);
   world.lastHit = { x: hitX, y: hitY, blocked: false, t: 0, power: big ? 1.35 : 0.85, counter };
+  registerCombo(attacker, defender, world, hitX, hitY);
+  const callout = calloutForHit(attacker, move, counter, fromProjectile);
+  if (callout) world.callout = { ...callout, side: attacker.side, t: 0 };
   if (counter) world.counter = { x: hitX, y: hitY - 70, t: 0 };
   if (defender.hp <= 0) knockOut(attacker, defender, world);
 }
@@ -310,6 +355,8 @@ function applyPhysics(fighter) {
       fighter.y = STAGE.groundY;
       fighter.vy = 0;
       fighter.airborne = false;
+      fighter.landT = 9;
+      fighter.squashT = Math.max(fighter.squashT, 7);
       if (fighter.state === 'hit') {
         fighter.state = 'idle';
         fighter.stateT = 0;
@@ -358,6 +405,14 @@ export function updateShake(world) {
   if (world.counter) {
     world.counter.t += 1;
     if (world.counter.t > 55) world.counter = null;
+  }
+  if (world.callout) {
+    world.callout.t += 1;
+    if (world.callout.t > 82) world.callout = null;
+  }
+  if (world.combo) {
+    world.combo.t -= 1;
+    if (world.combo.t <= 0) world.combo = null;
   }
   if (world.slowmoT > 0) world.slowmoT -= 1;
 }

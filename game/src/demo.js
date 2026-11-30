@@ -17,20 +17,21 @@ export function stageDemoScene(game, scene) {
   game.demoFreeze = true;
   if (scene === 'select') {
     game.screen = 'select';
-    game.mode = 'cpu';
+    game.mode = 'versus';
     game.picks = [0, 1];
-    game.locked = [true, false];
+    game.locked = [true, true];
     game.stagePick = 0;
     return;
   }
   if (scene === 'cover') {
-    // KIRA's ember dash-slash lands on BORU in the dusk Kiln Yard.
+    // P1 KIRA's ember dash-slash lands on P2 BORU in round 3.
     game.stagePick = 0;
-    game.startMatchWithPicks(0, 1, 'cpu');
+    game.startMatchWithPicks(0, 1, 'versus');
     game.screen = 'fight';
+    game.round = 3;
     const [kira, boru] = game.fighters;
-    kira.x = 520;
-    boru.x = 712;
+    kira.x = 505;
+    boru.x = 738;
     kira.hp = 82;
     kira.ghostHp = 82;
     boru.hp = 54;
@@ -44,23 +45,27 @@ export function stageDemoScene(game, scene) {
     boru.stateT = 2;
     boru.stunTicks = SPECIALS.kira.hitstun;
     boru.flashT = 0;
+    boru.squashT = 6;
     game.timerTicks = 47 * 60;
-    game.world.lastHit = { x: 652, y: 428, blocked: false, t: 2, power: 1.35 };
-    spawnHitSparks(game.particles, 652, 428, '#ffd166', 36, 1.6);
-    spawnImpactRing(game.particles, 652, 428, '#ffd166', 96);
+    game.world.lastHit = { x: 658, y: 420, blocked: false, t: 2, power: 1.35 };
+    game.world.callout = { text: 'EMBER DASH-SLASH!', subText: 'P1 SPECIAL HIT', color: '#ffd166', side: 0, t: 8 };
+    game.world.combo = { side: 0, count: 3, t: 72, x: 658, y: 420, defenderSide: 1 };
+    spawnHitSparks(game.particles, 658, 420, '#ffd166', 36, 1.6);
+    spawnImpactRing(game.particles, 658, 420, '#ffd166', 96);
     return;
   }
   if (scene === 'special') {
-    // SABLE's crane dive counters KIRA's jab startup under the Night Kilns.
+    // P1 SABLE's crane dive counters P2 KIRA's jab startup.
     game.stagePick = 1;
-    game.startMatchWithPicks(2, 0, 'cpu');
+    game.startMatchWithPicks(2, 0, 'versus');
     game.screen = 'fight';
+    game.round = 2;
     const [sable, kira] = game.fighters;
-    sable.x = 492;
-    sable.y = STAGE.groundY - 205;
+    sable.x = 452;
+    sable.y = STAGE.groundY - 70;
     sable.airborne = true;
     sable.vy = 7;
-    kira.x = 748;
+    kira.x = 760;
     sable.hp = 71;
     sable.ghostHp = 71;
     kira.hp = 58;
@@ -75,16 +80,20 @@ export function stageDemoScene(game, scene) {
     kira.stunTicks = SPECIALS.sable.hitstun + 6;
     kira.facing = -1;
     kira.flashT = 0;
+    kira.squashT = 6;
     game.timerTicks = 38 * 60;
-    game.world.lastHit = { x: 672, y: 415, blocked: false, t: 2, power: 1.35, counter: true };
-    game.world.counter = { x: 672, y: 345, t: 8 };
-    spawnHitSparks(game.particles, 672, 415, '#f0abfc', 36, 1.6);
-    spawnImpactRing(game.particles, 672, 415, '#f0abfc', 100);
+    game.world.lastHit = { x: 682, y: 418, blocked: false, t: 2, power: 1.35, counter: true };
+    game.world.counter = { x: 682, y: 348, t: 8 };
+    game.world.callout = { text: 'CRANE DIVE!', subText: 'COUNTER HIT', color: '#f0abfc', side: 0, t: 8 };
+    game.world.combo = { side: 0, count: 2, t: 72, x: 682, y: 418, defenderSide: 1 };
+    spawnHitSparks(game.particles, 682, 418, '#f0abfc', 36, 1.6);
+    spawnImpactRing(game.particles, 682, 418, '#f0abfc', 100);
     return;
   }
   if (scene === 'winner') {
     game.stagePick = 0;
-    game.startMatchWithPicks(0, 1, 'cpu');
+    game.startMatchWithPicks(0, 1, 'versus');
+    game.round = 3;
     const [kira, boru] = game.fighters;
     kira.x = 500;
     boru.x = 800;

@@ -7,7 +7,7 @@ import { installInput, readPlayerInput, clearPressed, wasPressed, IDLE_INPUT } f
 import { createWorld, updateFighter, updateProjectiles, separateFighters, updateShake } from './combat.js';
 import { createParticleField, updateParticles, drawParticles, spawnEmberMotes, drawImpactBurst } from './particles.js';
 import { drawFighter, drawFighterShadow, drawReachArc, drawProjectile } from './render.js';
-import { drawHealthBars, drawRangeBars, drawBanner, drawCounterLabel, drawSelectScreen, drawWinnerScreen, SELECT_LAYOUT } from './hud.js';
+import { drawHealthBars, drawRangeBars, drawBanner, drawCounterLabel, drawCallout, drawComboCounter, drawSelectScreen, drawWinnerScreen, SELECT_LAYOUT } from './hud.js';
 import { createCpuBrain, cpuInput } from './ai.js';
 import { demoSceneFromHash, stageDemoScene } from './demo.js';
 import { ensureAudio, playUiMove, playUiConfirm, playRoundBell } from './audio.js';
@@ -229,8 +229,10 @@ function render() {
     drawSelectScreen(ctx, game, game.time);
     return;
   }
-  drawHealthBars(ctx, game.fighters, game.timerTicks, STAGES[currentStageIndex()].name);
+  drawHealthBars(ctx, game.fighters, game.timerTicks, STAGES[currentStageIndex()].name, game.mode, game.round);
   drawRangeBars(ctx, game.fighters, game.mode);
+  if (game.world.callout) drawCallout(ctx, game.world.callout);
+  if (game.world.combo) drawComboCounter(ctx, game.world.combo);
   if (game.world.counter) drawCounterLabel(ctx, game.world.counter);
   if (game.screen === 'intro') {
     const scale = game.phaseT < 12 ? 0.6 + game.phaseT * 0.04 : 1;

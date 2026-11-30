@@ -15,7 +15,7 @@ export function ensureAudio() {
 }
 
 function tone(freqStart, freqEnd, seconds, type, gainPeak) {
-  const ctx = ensureAudio();
+  const ctx = audioCtx;
   if (!ctx) return;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -31,7 +31,7 @@ function tone(freqStart, freqEnd, seconds, type, gainPeak) {
 }
 
 function noiseBurst(seconds, gainPeak, filterFreq) {
-  const ctx = ensureAudio();
+  const ctx = audioCtx;
   if (!ctx) return;
   const length = Math.max(1, Math.floor(ctx.sampleRate * seconds));
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate);

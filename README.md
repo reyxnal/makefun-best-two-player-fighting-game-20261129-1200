@@ -8,9 +8,12 @@ An original two-player fighting game for the browser, built for the
 make.fun "best two-player fighting game" bounty. Three kiln-yard duelists —
 KIRA the Kiln Dancer, BORU the Iron Tortoise and SABLE the Night Heron —
 fight best-of-3 rounds across two arenas: the dusk Kiln Yard and the
-moonlit Night Kilns. Each fighter has a unique special (KIRA's ember
-dash-slash, BORU's armoured kiln charge, SABLE's crane dive), and hitting
-a foe during their startup scores a counter-hit bonus.
+moonlit Night Kilns. Play local P1-vs-P2 versus on one keyboard or solo
+against the CPU. Each fighter has a unique special (KIRA's ember
+dash-slash with twin ribbon fans, BORU's armoured kiln charge behind a
+layered shield, SABLE's crane dive with a long heron staff), landed
+specials and counters trigger named callouts, chained hits build a combo
+counter, and hitting a foe during their startup scores a counter-hit bonus.
 
 ## Play
 
@@ -25,10 +28,11 @@ static server). No network requests; everything is local.
 - P2: arrow keys move/jump, Down block, `,` jab, `.` heavy, `/` rise,
   Right Shift bolt, `;` unique special, double-tap arrows to dash.
 - Every move has a distinct reach and recovery; the HUD shows each
-  move's range bar, and active attacks flash their arc. Blocking still
-  takes small chip damage, and a hit landed during the foe's startup
-  is a counter-hit for bonus damage — block heavy attacks to survive,
-  then punish their long recovery.
+  move's range bar, and active attacks flash their arc. The fighter
+  select cards list all five moves with mini range bars and preview both
+  stages as thumbnails. Blocking still takes small chip damage, and a hit
+  landed during the foe's startup is a counter-hit for bonus damage —
+  block heavy attacks to survive, then punish their long recovery.
 
 ## Hand-in
 

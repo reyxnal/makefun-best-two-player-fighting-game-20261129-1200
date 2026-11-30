@@ -37,11 +37,14 @@ function drawKilnYard(ctx, time) {
   ctx.beginPath();
   ctx.arc(640, 470, 118, 0, Math.PI * 2);
   ctx.fill();
-  drawCloudBands(ctx, 'rgba(255, 170, 120, 0.25)');
+  drawCloudBands(ctx, 'rgba(255, 170, 120, 0.25)', time);
   drawKilnPair(ctx, time, '#33183f', '#452257', true);
   drawGround(ctx, '#241331', '#ffb35c');
+  drawKilnReflections(ctx, time, '#ffb35c', '#ff8c42');
   drawLanternString(ctx, time, ['#ffd166', '#ff8c42']);
+  drawGlyphBanners(ctx, time, '#7c2d12', '#ffd166');
   drawForeground(ctx, '#180b24');
+  drawForegroundKilns(ctx, '#12071d', '#ffb35c');
 }
 
 function drawNightKilns(ctx, time) {
@@ -66,11 +69,14 @@ function drawNightKilns(ctx, time) {
   ctx.arc(1040, 114, 10, 0, Math.PI * 2);
   ctx.arc(1074, 142, 7, 0, Math.PI * 2);
   ctx.fill();
-  drawCloudBands(ctx, 'rgba(148, 163, 255, 0.14)');
+  drawCloudBands(ctx, 'rgba(148, 163, 255, 0.14)', time);
   drawKilnPair(ctx, time, '#141033', '#1f1850', true);
   drawGround(ctx, '#120e2e', '#a5b4fc');
+  drawKilnReflections(ctx, time, '#a5b4fc', '#f0abfc');
   drawLanternString(ctx, time, ['#f0abfc', '#7dd3fc']);
+  drawGlyphBanners(ctx, time, '#312e81', '#f0abfc');
   drawForeground(ctx, '#0a0820');
+  drawForegroundKilns(ctx, '#07051a', '#a5b4fc');
 }
 
 // dark foreground rubble at the frame edges adds depth without
@@ -107,17 +113,39 @@ function drawStars(ctx) {
   }
 }
 
-function drawCloudBands(ctx, color) {
+function drawCloudBands(ctx, color, time) {
   ctx.fillStyle = color;
   const bands = [
     [140, 150, 300, 20], [760, 110, 380, 16], [420, 230, 260, 14],
-    [60, 300, 220, 12], [950, 280, 280, 14]
+    [60, 300, 220, 12], [950, 280, 280, 14], [250, 84, 220, 10], [880, 196, 300, 11]
   ];
-  for (const [x, y, w, h] of bands) {
+  bands.forEach(([x, y, w, h], i) => {
+    const drift = Math.sin(time * 0.008 + i * 1.7) * 8;
+    ctx.globalAlpha = i % 2 === 0 ? 0.82 : 0.55;
     ctx.beginPath();
-    ctx.ellipse(x + w / 2, y, w / 2, h, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + w / 2 + drift, y, w / 2, h, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(x + w * 0.38 + drift, y - h * 0.35, w * 0.3, h * 0.62, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  drawAmbientEmbers(ctx, time);
+}
+
+function drawAmbientEmbers(ctx, time) {
+  for (let i = 0; i < 86; i++) {
+    const seed = i * 73.17;
+    const x = (seed * 19 + Math.sin(time * 0.012 + i) * 10) % STAGE.width;
+    const y = 170 + ((seed * 11 + time * (0.12 + (i % 5) * 0.018)) % 420);
+    const r = i % 11 === 0 ? 3.2 : i % 4 === 0 ? 2.1 : 1.25;
+    ctx.globalAlpha = 0.22 + (i % 5) * 0.08;
+    ctx.fillStyle = i % 6 === 0 ? '#ffd166' : '#ffb35c';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.globalAlpha = 1;
 }
 
 function drawKilnPair(ctx, time, kilnColor, roofColor, glow) {
@@ -182,13 +210,16 @@ function drawKilnMouth(ctx, cx, baseY, time, phase) {
 }
 
 function drawSmoke(ctx, cx, topY, time, phase) {
-  for (let i = 0; i < 4; i++) {
-    const rise = ((time * 0.6 + i * 46 + phase * 30) % 170);
+  for (let i = 0; i < 7; i++) {
+    const rise = ((time * 0.55 + i * 31 + phase * 30) % 205);
     const y = topY - rise;
-    const x = cx + Math.sin((time + i * 20) * 0.03 + phase) * 12 + rise * 0.18;
-    ctx.fillStyle = `rgba(226, 220, 235, ${0.16 - rise / 170 * 0.1})`;
+    const x = cx + Math.sin((time + i * 20) * 0.03 + phase) * 14 + rise * 0.2;
+    ctx.fillStyle = `rgba(226, 220, 235, ${0.17 - rise / 205 * 0.11})`;
     ctx.beginPath();
-    ctx.arc(x, y, 14 + rise * 0.16, 0, Math.PI * 2);
+    ctx.arc(x, y, 12 + rise * 0.17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x + 12, y + 5, 8 + rise * 0.1, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -218,6 +249,71 @@ function drawGround(ctx, base, ringColor) {
     ctx.lineTo(x - 18, STAGE.height);
     ctx.stroke();
   }
+}
+
+function drawKilnReflections(ctx, time, color, accent) {
+  for (const cx of [150, 640, 1130]) {
+    const shimmer = Math.sin(time * 0.08 + cx * 0.01) * 5;
+    ctx.fillStyle = color;
+    ctx.globalAlpha = cx === 640 ? 0.12 : 0.2;
+    ctx.beginPath();
+    ctx.ellipse(cx + shimmer, STAGE.groundY + 38, cx === 640 ? 150 : 86, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = accent;
+    ctx.globalAlpha = 0.16;
+    ctx.beginPath();
+    ctx.ellipse(cx - shimmer, STAGE.groundY + 58, cx === 640 ? 96 : 58, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawGlyphBanners(ctx, time, cloth, glyph) {
+  const banners = [
+    { x: 54, y: 150, phase: 0 },
+    { x: 1192, y: 150, phase: 2.2 },
+    { x: 330, y: 128, phase: 1.1 },
+    { x: 916, y: 128, phase: 3.3 }
+  ];
+  for (const banner of banners) {
+    const sway = Math.sin(time * 0.035 + banner.phase) * 4;
+    ctx.fillStyle = cloth;
+    ctx.strokeStyle = 'rgba(10, 6, 20, 0.9)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(banner.x, banner.y);
+    ctx.lineTo(banner.x + 34, banner.y);
+    ctx.lineTo(banner.x + 30 + sway, banner.y + 104);
+    ctx.lineTo(banner.x + 17 + sway, banner.y + 88);
+    ctx.lineTo(banner.x + 4 + sway, banner.y + 104);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = glyph;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(banner.x + 17 + sway * 0.4, banner.y + 28, 8, 0, Math.PI * 2);
+    ctx.moveTo(banner.x + 8 + sway * 0.5, banner.y + 52);
+    ctx.lineTo(banner.x + 26 + sway * 0.5, banner.y + 52);
+    ctx.moveTo(banner.x + 17 + sway * 0.6, banner.y + 44);
+    ctx.lineTo(banner.x + 17 + sway * 0.6, banner.y + 68);
+    ctx.stroke();
+  }
+}
+
+function drawForegroundKilns(ctx, color, glow) {
+  ctx.fillStyle = color;
+  drawKiln(ctx, -28, STAGE.height + 18, 190, 150);
+  drawKiln(ctx, STAGE.width + 28, STAGE.height + 18, 190, 150);
+  ctx.fillStyle = glow;
+  ctx.globalAlpha = 0.5;
+  ctx.beginPath();
+  ctx.arc(18, STAGE.height - 34, 16, Math.PI, 0);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(STAGE.width - 18, STAGE.height - 34, 16, Math.PI, 0);
+  ctx.fill();
+  ctx.globalAlpha = 1;
 }
 
 function drawLanternString(ctx, time, colors) {

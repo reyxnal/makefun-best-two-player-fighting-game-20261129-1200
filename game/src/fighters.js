@@ -17,9 +17,10 @@ export const ROSTER = [
     recoveryScale: 0.82,
     projectileName: 'Ember Bolt',
     specialName: 'EMBER DASH-SLASH',
+    propName: 'twin ribbon fans',
     winLine: '“Too slow. The kiln already cooled.”',
-    height: 338,
-    width: 76
+    height: 362,
+    width: 84
   },
   {
     id: 'boru',
@@ -35,9 +36,10 @@ export const ROSTER = [
     recoveryScale: 1.22,
     projectileName: 'Kiln Shard',
     specialName: 'KILN CHARGE',
+    propName: 'layered kiln-door shield',
     winLine: '“The kiln door does not move. You do.”',
-    height: 302,
-    width: 122
+    height: 326,
+    width: 134
   },
   {
     id: 'sable',
@@ -53,9 +55,10 @@ export const ROSTER = [
     recoveryScale: 0.98,
     projectileName: 'Dusk Feather',
     specialName: 'CRANE DIVE',
+    propName: 'long heron staff',
     winLine: '“Night falls. So do you.”',
-    height: 362,
-    width: 68
+    height: 388,
+    width: 76
   }
 ];
 
@@ -91,7 +94,9 @@ export function createFighter(rosterIndex, side, startX, groundY) {
     koT: 0,
     stunTicks: 0,
     blockStunTicks: 0,
-    armorFlashT: 0
+    armorFlashT: 0,
+    landT: 0,
+    squashT: 0
   };
 }
 
@@ -118,6 +123,8 @@ export function resetFighterForRound(fighter, startX, groundY) {
   fighter.stunTicks = 0;
   fighter.blockStunTicks = 0;
   fighter.armorFlashT = 0;
+  fighter.landT = 0;
+  fighter.squashT = 0;
 }
 
 export function fighterBodyBox(fighter) {

@@ -10,10 +10,14 @@ const OUTLINE = '#160a20';
 
 export function drawFighterShadow(ctx, fighter, groundY) {
   const heightAbove = Math.max(0, groundY - fighter.y);
-  const scale = Math.max(0.45, 1 - heightAbove / 420);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  const scale = Math.max(0.42, 1 - heightAbove / 430);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
   ctx.beginPath();
-  ctx.ellipse(fighter.x, groundY + 12, fighter.entry.width * 0.95 * scale, 13 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(fighter.x, groundY + 13, fighter.entry.width * 1.12 * scale, 15 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 183, 92, 0.16)';
+  ctx.beginPath();
+  ctx.ellipse(fighter.x, groundY + 10, fighter.entry.width * 0.72 * scale, 7 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -119,13 +123,15 @@ export function drawFighter(ctx, fighter, time) {
     const fall = Math.min(1, fighter.koT / 18);
     ctx.rotate(-fighter.facing * fall * (Math.PI / 2) * 0.94);
   }
-  ctx.scale(fighter.facing, 1);
+  ctx.scale(fighter.facing * pose.scaleX, pose.scaleY);
   if (pose.tilt) ctx.rotate(pose.tilt);
   ctx.translate(pose.lean, pose.bob);
 
   if (entry.archetype === 'tortoise') drawShell(ctx, w, h, dark, c.accent, flash);
   if (entry.archetype === 'heron') drawCoat(ctx, w, h, cloth, time, pose);
   if (entry.archetype === 'dancer') drawScarf(ctx, w, h, c.accent, time, pose);
+  if (entry.archetype === 'heron') drawHeronStaff(ctx, fighter, pose, w, h, c, dark);
+  if (entry.archetype === 'dancer') drawRibbonFan(ctx, pose.backHand, w, h, c, pose.fanOpen, -1);
 
   // back limbs
   limb(ctx, 0, -h * 0.48, pose.backKnee.x, pose.backKnee.y, pose.backFoot.x, pose.backFoot.y, w * 0.34, cloth);
@@ -141,10 +147,11 @@ export function drawFighter(ctx, fighter, time) {
   limb(ctx, 0, -h * 0.76, pose.frontElbow.x, pose.frontElbow.y, pose.frontHand.x, pose.frontHand.y, w * 0.28, main);
   const fistR = entry.archetype === 'tortoise' ? w * 0.16 : w * 0.15;
   fist(ctx, pose.backHand.x, pose.backHand.y, fistR, c.skin);
+  if (entry.archetype === 'dancer') drawRibbonFan(ctx, pose.frontHand, w, h, c, pose.fanOpen, 1);
   if (entry.archetype === 'tortoise') drawShield(ctx, pose.frontHand, w, h, main, c.accent);
   else fist(ctx, pose.frontHand.x, pose.frontHand.y, fistR, c.skin);
 
-  drawHead(ctx, entry, pose, h, c, dark, flash);
+  drawHead(ctx, fighter, entry, pose, h, c, dark, flash);
 
   if (fighter.armorFlashT > 0) {
     ctx.strokeStyle = 'rgba(254, 240, 138, 0.95)';
@@ -220,25 +227,74 @@ function drawTorso(ctx, entry, w, h, main, dark, cloth, accent, time, pose) {
   ctx.fill();
 }
 
-function drawHead(ctx, entry, pose, h, c, dark, flash) {
+function drawHead(ctx, fighter, entry, pose, h, c, dark, flash) {
   const skin = flash ? '#ffffff' : c.skin;
   ctx.fillStyle = skin;
   ctx.strokeStyle = OUTLINE;
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.arc(pose.head.x, pose.head.y, h * 0.1, 0, Math.PI * 2);
+  ctx.arc(pose.head.x, pose.head.y, h * 0.104, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  // eye and brow
+  const attacking = fighter.state === 'attack';
+  const hurt = fighter.state === 'hit' || fighter.state === 'ko';
+  const blocking = fighter.blocking || fighter.state === 'blockstun';
+  // Two visible eyes and state-driven brows make the face read at
+  // screenshot scale: attack narrows and angles down, hurt squeezes shut.
   ctx.fillStyle = '#1d1226';
-  ctx.beginPath();
-  ctx.arc(pose.head.x + h * 0.05, pose.head.y - h * 0.008, h * 0.016, 0, Math.PI * 2);
-  ctx.fill();
   ctx.strokeStyle = '#1d1226';
+  ctx.lineCap = 'round';
+  if (hurt) {
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(pose.head.x + h * 0.028, pose.head.y - h * 0.018);
+    ctx.lineTo(pose.head.x + h * 0.062, pose.head.y + h * 0.006);
+    ctx.moveTo(pose.head.x + h * 0.062, pose.head.y - h * 0.018);
+    ctx.lineTo(pose.head.x + h * 0.028, pose.head.y + h * 0.006);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(pose.head.x + h * 0.052, pose.head.y - h * 0.006, attacking ? h * 0.013 : h * 0.017, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(pose.head.x + h * 0.018, pose.head.y - h * 0.004, h * 0.01, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.lineWidth = attacking || blocking ? 5 : 3.5;
+  ctx.beginPath();
+  if (attacking) {
+    ctx.moveTo(pose.head.x + h * 0.012, pose.head.y - h * 0.052);
+    ctx.lineTo(pose.head.x + h * 0.082, pose.head.y - h * 0.026);
+  } else if (hurt) {
+    ctx.moveTo(pose.head.x + h * 0.012, pose.head.y - h * 0.034);
+    ctx.lineTo(pose.head.x + h * 0.082, pose.head.y - h * 0.055);
+  } else {
+    ctx.moveTo(pose.head.x + h * 0.012, pose.head.y - h * 0.045);
+    ctx.lineTo(pose.head.x + h * 0.08, pose.head.y - h * 0.038);
+  }
+  ctx.stroke();
+  // mouth: gritted on attack, open on hurt, firm line otherwise
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  if (hurt) {
+    ctx.arc(pose.head.x + h * 0.048, pose.head.y + h * 0.045, h * 0.018, 0, Math.PI * 2);
+  } else if (attacking) {
+    ctx.moveTo(pose.head.x + h * 0.026, pose.head.y + h * 0.048);
+    ctx.lineTo(pose.head.x + h * 0.074, pose.head.y + h * 0.042);
+    ctx.moveTo(pose.head.x + h * 0.04, pose.head.y + h * 0.041);
+    ctx.lineTo(pose.head.x + h * 0.04, pose.head.y + h * 0.052);
+    ctx.moveTo(pose.head.x + h * 0.058, pose.head.y + h * 0.04);
+    ctx.lineTo(pose.head.x + h * 0.058, pose.head.y + h * 0.05);
+  } else {
+    ctx.moveTo(pose.head.x + h * 0.03, pose.head.y + h * 0.047);
+    ctx.lineTo(pose.head.x + h * 0.068, pose.head.y + h * 0.044);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = c.dark;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(pose.head.x + h * 0.02, pose.head.y - h * 0.045);
-  ctx.lineTo(pose.head.x + h * 0.075, pose.head.y - h * 0.035);
+  ctx.moveTo(pose.head.x - h * 0.035, pose.head.y + h * 0.035);
+  ctx.lineTo(pose.head.x - h * 0.005, pose.head.y + h * 0.052);
   ctx.stroke();
   if (entry.archetype === 'dancer') {
     // swept hair with a bun and ribbon at the back
@@ -249,6 +305,20 @@ function drawHead(ctx, entry, pose, h, c, dark, flash) {
     ctx.beginPath();
     ctx.arc(pose.head.x - h * 0.075, pose.head.y - h * 0.07, h * 0.045, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = c.hair;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(pose.head.x - h * 0.045, pose.head.y - h * 0.085);
+    ctx.quadraticCurveTo(pose.head.x - h * 0.11, pose.head.y - h * 0.02, pose.head.x - h * 0.085, pose.head.y + h * 0.055);
+    ctx.moveTo(pose.head.x + h * 0.025, pose.head.y - h * 0.095);
+    ctx.quadraticCurveTo(pose.head.x - h * 0.025, pose.head.y - h * 0.055, pose.head.x - h * 0.018, pose.head.y - h * 0.005);
+    ctx.stroke();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(pose.head.x - h * 0.1, pose.head.y - h * 0.105);
+    ctx.lineTo(pose.head.x - h * 0.025, pose.head.y - h * 0.065);
     ctx.stroke();
     ctx.fillStyle = c.accent;
     ctx.beginPath();
@@ -265,12 +335,25 @@ function drawHead(ctx, entry, pose, h, c, dark, flash) {
     ctx.rect(pose.head.x - h * 0.1, pose.head.y - h * 0.088, h * 0.2, h * 0.036);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = c.dark;
+    ctx.beginPath();
+    ctx.arc(pose.head.x - h * 0.088, pose.head.y - h * 0.07, h * 0.022, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = c.accent;
     ctx.beginPath();
     ctx.moveTo(pose.head.x - h * 0.09, pose.head.y - h * 0.07);
     ctx.lineTo(pose.head.x - h * 0.17, pose.head.y + h * 0.03);
     ctx.lineTo(pose.head.x - h * 0.07, pose.head.y + h * 0.01);
     ctx.closePath();
     ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(pose.head.x - h * 0.095, pose.head.y - h * 0.055);
+    ctx.lineTo(pose.head.x - h * 0.19, pose.head.y + h * 0.055);
+    ctx.lineTo(pose.head.x - h * 0.085, pose.head.y + h * 0.035);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   } else {
     // wide-brim hat with a long feather
     ctx.fillStyle = dark;
@@ -284,10 +367,95 @@ function drawHead(ctx, entry, pose, h, c, dark, flash) {
     ctx.stroke();
     ctx.fillStyle = c.accent;
     ctx.beginPath();
+    ctx.rect(pose.head.x - h * 0.07, pose.head.y - h * 0.082, h * 0.14, h * 0.024);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(pose.head.x - h * 0.16, pose.head.y - h * 0.045);
+    ctx.lineTo(pose.head.x + h * 0.16, pose.head.y - h * 0.06);
+    ctx.stroke();
+    ctx.fillStyle = c.accent;
+    ctx.beginPath();
     ctx.moveTo(pose.head.x + h * 0.05, pose.head.y - h * 0.13);
     ctx.quadraticCurveTo(pose.head.x + h * 0.17, pose.head.y - h * 0.2, pose.head.x + h * 0.21, pose.head.y - h * 0.24);
     ctx.quadraticCurveTo(pose.head.x + h * 0.09, pose.head.y - h * 0.17, pose.head.x + h * 0.05, pose.head.y - h * 0.13);
     ctx.fill();
+    ctx.stroke();
+  }
+}
+
+function drawRibbonFan(ctx, hand, w, h, c, open, side) {
+  const spread = 0.45 + open * 0.75;
+  const radius = h * (0.13 + open * 0.075);
+  ctx.save();
+  ctx.translate(hand.x, hand.y);
+  ctx.rotate(side > 0 ? -0.25 : 2.65);
+  for (let i = -2; i <= 2; i++) {
+    const angle = i * spread * 0.38;
+    ctx.fillStyle = i % 2 === 0 ? c.accent : c.main;
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(angle - 0.16) * radius, Math.sin(angle - 0.16) * radius);
+    ctx.quadraticCurveTo(Math.cos(angle) * radius * 1.08, Math.sin(angle) * radius * 1.08, Math.cos(angle + 0.16) * radius, Math.sin(angle + 0.16) * radius);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = c.dark;
+  ctx.beginPath();
+  ctx.arc(0, 0, Math.max(6, w * 0.09), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawHeronStaff(ctx, fighter, pose, w, h, c, dark) {
+  const front = pose.frontHand;
+  const back = pose.backHand;
+  const dx = front.x - back.x;
+  const dy = front.y - back.y;
+  const len = Math.max(1, Math.hypot(dx, dy));
+  const ux = dx / len;
+  const uy = dy / len;
+  const tail = { x: back.x - ux * h * 0.34, y: back.y - uy * h * 0.34 };
+  const tip = { x: front.x + ux * h * 0.38, y: front.y + uy * h * 0.38 };
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 13;
+  ctx.beginPath();
+  ctx.moveTo(tail.x, tail.y);
+  ctx.lineTo(tip.x, tip.y);
+  ctx.stroke();
+  ctx.strokeStyle = dark;
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(tail.x, tail.y);
+  ctx.lineTo(tip.x, tip.y);
+  ctx.stroke();
+  ctx.strokeStyle = c.accent;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(tip.x, tip.y, h * 0.045, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = c.accent;
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(tip.x, tip.y);
+  ctx.quadraticCurveTo(tip.x + h * 0.09, tip.y - h * 0.08, tip.x + h * 0.13, tip.y - h * 0.13);
+  ctx.quadraticCurveTo(tip.x + h * 0.045, tip.y - h * 0.045, tip.x, tip.y);
+  ctx.fill();
+  ctx.stroke();
+  if (fighter.state === 'attack' && fighter.moveId === 'unique') {
+    ctx.strokeStyle = 'rgba(240, 171, 252, 0.75)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(front.x, front.y);
+    ctx.lineTo(tip.x, tip.y);
     ctx.stroke();
   }
 }
@@ -305,6 +473,20 @@ function drawShell(ctx, w, h, dark, accent, flash) {
   ctx.beginPath();
   ctx.ellipse(-w * 0.3, -h * 0.6, w * 0.36, h * 0.2, 0.1, 0, Math.PI * 2);
   ctx.stroke();
+  // layered shell plates, like overlapping kiln-door scales
+  for (let i = 0; i < 3; i++) {
+    ctx.fillStyle = i % 2 === 0 ? dark : flash ? '#e5e7eb' : '#0b5f59';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(-w * 0.31, -h * (0.76 - i * 0.15), w * (0.38 - i * 0.025), h * 0.085, 0.06, Math.PI * 0.08, Math.PI * 0.92);
+    ctx.lineTo(-w * 0.31, -h * (0.76 - i * 0.15));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.strokeStyle = flash ? '#d1d5db' : accent;
+  ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.moveTo(-w * 0.3, -h * 0.88);
   ctx.lineTo(-w * 0.3, -h * 0.34);
@@ -321,22 +503,45 @@ function drawShell(ctx, w, h, dark, accent, flash) {
 }
 
 function drawShield(ctx, hand, w, h, main, accent) {
-  const sw = w * 0.52;
-  const sh = h * 0.34;
+  const sw = w * 0.74;
+  const sh = h * 0.47;
   outlinedPoly(ctx, [
-    [hand.x - sw * 0.2, hand.y - sh / 2],
-    [hand.x + sw * 0.55, hand.y - sh * 0.42],
-    [hand.x + sw * 0.55, hand.y + sh * 0.3],
-    [hand.x + sw * 0.16, hand.y + sh / 2],
-    [hand.x - sw * 0.2, hand.y + sh * 0.3]
+    [hand.x - sw * 0.24, hand.y - sh / 2],
+    [hand.x + sw * 0.62, hand.y - sh * 0.44],
+    [hand.x + sw * 0.62, hand.y + sh * 0.32],
+    [hand.x + sw * 0.18, hand.y + sh / 2],
+    [hand.x - sw * 0.24, hand.y + sh * 0.32]
   ], main);
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(hand.x - sw * 0.12, hand.y - sh * 0.38);
+  ctx.lineTo(hand.x + sw * 0.52, hand.y - sh * 0.32);
+  ctx.lineTo(hand.x + sw * 0.52, hand.y + sh * 0.24);
+  ctx.lineTo(hand.x + sw * 0.16, hand.y + sh * 0.38);
+  ctx.lineTo(hand.x - sw * 0.12, hand.y + sh * 0.24);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(hand.x + sw * 0.19, hand.y - sh * 0.42);
+  ctx.lineTo(hand.x + sw * 0.19, hand.y + sh * 0.42);
+  ctx.moveTo(hand.x - sw * 0.16, hand.y - sh * 0.08);
+  ctx.lineTo(hand.x + sw * 0.56, hand.y - sh * 0.08);
+  ctx.stroke();
   ctx.fillStyle = accent;
   ctx.strokeStyle = OUTLINE;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(hand.x + sw * 0.18, hand.y - sh * 0.05, h * 0.045, 0, Math.PI * 2);
+  ctx.arc(hand.x + sw * 0.19, hand.y - sh * 0.05, h * 0.055, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  for (const [rx, ry] of [[-0.08, -0.36], [0.5, -0.34], [-0.08, 0.27], [0.5, 0.24]]) {
+    ctx.beginPath();
+    ctx.arc(hand.x + sw * rx, hand.y + sh * ry, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function drawCoat(ctx, w, h, cloth, time, pose) {
@@ -400,6 +605,9 @@ function computePose(fighter, time) {
     bob: Math.sin(time * 0.09 + fighter.side * 2) * 3.5,
     lean: 0,
     tilt: 0,
+    scaleX: 1,
+    scaleY: 1,
+    fanOpen: 0.25,
     scarfLift: 0,
     head: { x: 5, y: -h * 0.905 },
     frontElbow: { x: w * 0.44, y: -h * 0.66 },
@@ -439,11 +647,21 @@ function computePose(fighter, time) {
   }
 
   if (fighter.state === 'hit') {
-    pose.lean = -14;
-    pose.head.x = -9;
-    pose.frontHand = { x: w * 0.1, y: -h * 0.5 };
-    pose.backHand = { x: -w * 0.55, y: -h * 0.72 };
-    pose.bob = 3;
+    pose.lean = -17;
+    pose.tilt = -0.06;
+    pose.scaleY = Math.min(pose.scaleY, 0.95);
+    pose.scaleX = Math.max(pose.scaleX, 1.05);
+    pose.head.x = -11;
+    pose.frontHand = { x: w * 0.08, y: -h * 0.48 };
+    pose.backHand = { x: -w * 0.62, y: -h * 0.74 };
+    pose.bob = 4;
+  }
+
+  if (fighter.landT > 0 || fighter.squashT > 0) {
+    const squash = Math.max(fighter.landT / 9, fighter.squashT / 7);
+    pose.scaleY = 1 - 0.13 * squash;
+    pose.scaleX = 1 + 0.09 * squash;
+    pose.bob += 3 * squash;
   }
 
   if (fighter.state === 'attack' && fighter.moveId) {
@@ -462,6 +680,13 @@ function applyAttackPose(fighter, pose, h, w, armReach) {
   const move = resolveMove(fighter, fighter.moveId);
   const phase = movePhase(move, fighter.moveT, fighter.entry.recoveryScale);
   const reach = effectiveReach(move, fighter);
+  if (phase === 'active') {
+    pose.scaleX = Math.max(pose.scaleX, 1.035);
+    pose.scaleY = Math.min(pose.scaleY, 0.985);
+  }
+  if (move.kind === 'dash-slash') pose.fanOpen = phase === 'active' ? 1 : phase === 'startup' ? 0.62 : 0.42;
+  else if (move.id === 'heavy') pose.fanOpen = phase === 'active' ? 0.72 : 0.35;
+  else pose.fanOpen = 0.3;
   if (move.id === 'jab') {
     if (phase === 'startup') {
       pose.frontHand = { x: w * 0.32, y: -h * 0.66 };
